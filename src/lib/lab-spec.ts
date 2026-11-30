@@ -298,10 +298,17 @@ export function cleanSpec(raw: any): GenSpec {
   return out;
 }
 
+/**
+ * 职业名上的粒度说明去掉（11-30 军花：选了「程序员（常见叫法）」，空间名就成了「程序员（常见叫法）」）。
+ * 只去「常见叫法 / 具体岗位 / 细分方向 / 推荐」这类给人挑选时的说明，正常括号（如「工程师（AI 落地）」）不动。
+ */
+export function stripTier(s: string): string {
+  return String(s || '').replace(/\s*[（(]\s*(?:[^（）()]*?(?:常见叫法|通俗叫法|常用叫法|具体岗位|细分方向|粒度|推荐|默认)[^（）()]*?)\s*[)）]\s*/g, '').trim();
+}
 export function cleanAnchor(raw: any): Anchor | null {
   const kinds: AnchorKind[] = ['occupation', 'job', 'pasted', 'career', 'discipline'];
   if (!raw || !kinds.includes(raw.kind)) return null;
-  const label = String(raw.label || '').trim().slice(0, 60);
+  const label = stripTier(String(raw.label || '')).slice(0, 60);
   if (!label) return null;
   const n = (v: any) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   return { kind: raw.kind, label, occupation_id: n(raw.occupation_id), job_id: n(raw.job_id), company: raw.company ? String(raw.company).slice(0, 60) : null, company_id: n(raw.company_id), from: raw.from ? String(raw.from).trim().slice(0, 60) : undefined };

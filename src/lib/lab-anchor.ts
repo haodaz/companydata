@@ -2,6 +2,7 @@
  * 百业工厂 · 定位（新建空间第一层、对话助理的 locate 工具共用）：一句话 → 职业库候选 + 岗位库真实 JD + AI 三种粒度（常见叫法 / 具体岗位 / 细分方向）。
  * 粒度由人点选（用户 11-06：给高中生不需要「高级 SRE」，知道程序员、最多分前端后端就行）。学科没有实体库，只给 AI 的规范叫法。
  */
+import { stripTier } from '@/lib/lab-spec';
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { askJson } from '@/lib/work/generator';
 import { searchOcc, type OccHit } from '@/lib/lab-ai-change';
@@ -44,7 +45,7 @@ async function suggestLevels(q: string, mode: 'career' | 'discipline'): Promise<
   const tiers = ['common', 'role', 'niche'] as const;
   const seen = new Set<string>();
   return (Array.isArray(p?.levels) ? p.levels : [])
-    .map((x: any) => ({ tier: tiers.includes(x?.tier) ? x.tier : 'role', name: String(x?.name || '').trim().slice(0, 30), why: String(x?.why || '').trim().slice(0, 40) }))
+    .map((x: any) => ({ tier: tiers.includes(x?.tier) ? x.tier : 'role', name: stripTier(String(x?.name || '')).slice(0, 30), why: String(x?.why || '').trim().slice(0, 40) }))
     .filter((x: Level) => x.name.length >= 2 && !seen.has(x.name) && seen.add(x.name))
     .slice(0, 3);
 }

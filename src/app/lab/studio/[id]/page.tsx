@@ -37,6 +37,7 @@ export default function StudioPage() {
 
   const [data, setData] = useState<{ space: any; chapters: StudioChapter[]; expertTrace: any; cast: CastMember[]; basis?: BasisRow[] } | null>(null);
   const [castEdit, setCastEdit] = useState<CastMember | { kind: CastKind } | null>(null);
+  const [basicsOpen, setBasicsOpen] = useState(false);   // ✎ 基本信息（11-30 军花：职业名带「（常见叫法）」改不了）
   const [err, setErr] = useState('');
   const [cur, setCur] = useState<string | null>(sp.get('ch'));
   const [draft, setDraft] = useState<StudioChapter | null>(null);   // 正在编辑的这一章（未保存）
@@ -220,7 +221,8 @@ export default function StudioPage() {
         {!embed && <button className="lab-btn ghost sm" onClick={() => router.push(nav.factory)}>← 百业工厂</button>}
         <div style={{ minWidth: 0 }}>
           <div className="lab-mono lab-cap">SPACE · 百业工厂</div>
-          <div style={{ fontSize: 19, fontWeight: 800 }}>{profile.name ? <>{profile.name} <span style={{ color: 'var(--v)' }}>· {profile.role}</span></> : space.title}</div>
+          <div style={{ fontSize: 19, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{profile.name ? <>{profile.name} <span style={{ color: 'var(--v)' }}>· {profile.role}</span></> : space.title}
+            <button className="lab-btn ghost sm" style={{ fontWeight: 500 }} title="改职业名称、数字职人名字、一句话签名（体验百业卡片上显示的就是这些）" onClick={() => setBasicsOpen(true)}>✎ 基本信息</button></div>
           {(() => { const t = spaceTag(space.jd_snapshot, space.created_at, (data?.chapters || []).length); return <div style={{ fontSize: 12.5, color: 'var(--ink2)', marginTop: 2 }}>难度 <b style={{ color: 'var(--v)' }}>{t.level}</b>{t.version ? ` · 版本 ${t.version}` : ''}</div>; })()}
         </div>
         <div style={{ flex: 1 }} />
@@ -229,6 +231,7 @@ export default function StudioPage() {
         <button className="lab-btn ghost sm" onClick={() => window.open(`/lab/${id}?m=test${saved?.status === 'published' ? `&ch=${saved.id}` : ''}`, '_blank')}>预览 ↗</button>
         <MoreMenu id={id} />
       </div>
+      {basicsOpen && <BasicsEditor id={id} profile={profile} onClose={() => setBasicsOpen(false)} onSaved={r => { setData(d => d && { ...d, space: { ...d.space, profile: r.profile, title: r.title, jd_snapshot: r.jd_snapshot } }); setBasicsOpen(false); }} />}
       <div className="fx-tabs" role="tablist" style={{ marginBottom: 14 }}>
         {STUDIO_TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}{k === 'day' ? <i>{data.chapters.length}</i> : k === 'cast' ? <i>{data.cast.length}</i> : null}</button>)}
       </div>
@@ -1002,6 +1005,43 @@ function ReviewTab({ id, model, onFix, onJob }: { id: string; model: string; onF
           <button className="lab-btn sm" disabled={!pick.length} onClick={fixAll}>✦ 一键按评审改（{pick.length} 条）</button>
         </div>}
       </>}
+    </div>
+  );
+}
+
+
+/** ✎ 基本信息：职业名称 / 数字职人名字 / 一句话签名（体验百业卡片上显示的就是这几样）；改动留痕 */
+function BasicsEditor({ id, profile, onClose, onSaved }: { id: string; profile: any; onClose: () => void; onSaved: (r: any) => void }) {
+  const { message } = App.useApp();
+  const [role, setRole] = useState(profile.role || ''), [name, setName] = useState(profile.name || ''), [tagline, setTagline] = useState(profile.tagline || '');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!role.trim()) { message.error('职业名称不能为空'); return; }
+    setBusy(true);
+    const j = await fetch(`/api/lab/studio/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ basics: { role, name, tagline } }) }).then(r => r.json()).catch(() => ({ ok: false, error: '网络出错' }));
+    setBusy(false);
+    if (!j.ok) { message.error(j.error || '没存上'); return; }
+    message.success('改好了，体验百业的卡片同步更新'); onSaved(j);
+  };
+  const row = (label: string, hint: string, v: string, set: (x: string) => void, max: number) => (
+    <label style={{ display: 'block', marginBottom: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{label}<span style={{ fontWeight: 400, color: 'var(--ink3)', marginLeft: 8, fontSize: 12 }}>{hint}</span></div>
+      <input value={v} maxLength={max} onChange={e => set(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid var(--line, #e3e3ef)', borderRadius: 8, padding: '8px 10px', font: 'inherit', fontSize: 14 }} />
+    </label>
+  );
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(20,20,50,.35)', display: 'grid', placeItems: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 'min(480px, 100%)', background: '#fff', borderRadius: 14, padding: '18px 20px', boxShadow: '0 20px 60px rgba(20,20,60,.25)' }}>
+        <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 2 }}>基本信息</div>
+        <div style={{ fontSize: 12.5, color: 'var(--ink2)', marginBottom: 14 }}>体验百业卡片、空间顶上、证书上显示的就是这几样。职业名称会同步到空间标题和定位。</div>
+        {row('职业名称', '卡片上的大字，如「程序员」', role, setRole, 40)}
+        {row('数字职人名字', '如「NOVA-97」或一个人名', name, setName, 30)}
+        {row('一句话签名', '卡片上引号里那句', tagline, setTagline, 60)}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button className="lab-btn ghost sm" onClick={onClose}>取消</button>
+          <button className="lab-btn sm" disabled={busy} onClick={save}>{busy ? '保存中…' : '保存'}</button>
+        </div>
+      </div>
     </div>
   );
 }

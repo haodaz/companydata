@@ -5,7 +5,8 @@ import { loadStudio } from '@/lib/lab-studio-server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getSessionUser } from '@/lib/session';
 import { recordEdit } from '@/lib/lab-edits';
-import { cleanSpec, hasSpec } from '@/lib/lab-spec';
+import { saveBasics } from '@/lib/lab-basics';
+import { cleanSpec, hasSpec, stripTier } from '@/lib/lab-spec';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const { id } = await params;
     const denied = await denyUnlessLabOwner(req, id); if (denied) return denied;
     const b = await req.json().catch(() => ({}));
+    if (b.basics && typeof b.basics === 'object') return NextResponse.json(await saveBasics(id, b.basics, (await getSessionUser(req).catch(() => null))?.email || null, 'studio'));
     const { data: t, error } = await supabaseAdmin.from('skill_tasks').select('jd_snapshot').eq('id', id).single();
     if (error) throw error;
     const before = (t?.jd_snapshot as any)?.spec || null;

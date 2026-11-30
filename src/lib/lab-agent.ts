@@ -4,6 +4,7 @@
  * → create_space（前端发起构建、轮询进度，做完自动接一句话回来）→ 排一天 / 写章节 → 评审 → 按评审改 / 局部改（提案卡片在对话里采纳）→ 上架。
  * 工具都只动自己生成的空间（管理员全部）。跑在 lib/ws/agent 的 runTurn 上（同一套多家模型、流式、ask_user 停下等人）。
  */
+import { saveBasics } from '@/lib/lab-basics';
 import type Anthropic from '@anthropic-ai/sdk';
 import { supabaseAdmin as db } from '@/lib/supabase';
 import type { AgentKit } from '@/lib/ws/agent';
@@ -37,6 +38,7 @@ export const LAB_TOOLS: Anthropic.Tool[] = [
   { name: 'revise', description: '局部改：改某一章的某一步（target=step，step_no 从 1 数）或标题和开场（target=opening）。出一份提案，对话里给用户看改前改后，他点「采纳」才写进去。工位（虚拟操作台）请让用户到工作室里「重新设计」。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, chapter_id: { type: 'string' }, target: { type: 'string', enum: ['step', 'opening'] }, step_no: { type: 'number' }, instruction: { type: 'string' } }, required: ['space_id', 'chapter_id', 'target', 'instruction'] } },
   { name: 'review', description: 'AI 评审这个空间（约半分钟）：按平台规则 + 生成要求打分，列出具体到哪一章哪一步的待改问题。', input_schema: { type: 'object', properties: { space_id: { type: 'string' } }, required: ['space_id'] } },
   { name: 'fix_by_review', description: '一键按评审改：把最近一次评审里的待办（不传 todo_ids = 全部）交给 AI，有问题、没锁定的章按建议重写成草稿，改完再评一遍。先 ask_user 确认。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, todo_ids: { type: 'array', items: { type: 'string' } } }, required: ['space_id'] } },
+  { name: 'set_basics', description: '改空间的基本信息：职业名称（体验百业卡片上的大字）、数字职人名字、一句话签名。只填要改的项；职业名称会同步到空间标题和定位。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, role: { type: 'string', description: '职业名称，只写名字本身，不带「（常见叫法）」这类说明' }, name: { type: 'string' }, tagline: { type: 'string' } }, required: ['space_id'] } },
   { name: 'set_spec', description: '改这个空间的生成要求（只填要改的项）。改完提醒用户：已写好的章节不会自己变，要不要按新要求重写。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, audience: { type: 'string' }, depth: { type: 'string' }, difficulty: { type: 'string' }, must: { type: 'string' }, avoid: { type: 'string' } }, required: ['space_id'] } },
   { name: 'publish_chapters', description: '把章节发布（体验端能玩到）。chapter_ids 不传 = 所有写好了的草稿章。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, chapter_ids: { type: 'array', items: { type: 'string' } } }, required: ['space_id'] } },
   { name: 'set_listing', description: '上架（体验百业里能看到）/ 下架 / 退回草稿。上架前先 ask_user 确认，且至少一章已发布。', input_schema: { type: 'object', properties: { space_id: { type: 'string' }, listing: { type: 'string', enum: ['listed', 'unlisted', 'draft'] } }, required: ['space_id', 'listing'] } },
@@ -147,6 +149,11 @@ async function run(name: string, input: any, user: User): Promise<{ result: any;
       const job = await startJob(sp.id, null, 'fix_review', progress => fixByReview(sp.id, todos, MODEL(), progress));
       return { label: `开始按评审改 ${todos.length} 条`, ui: { ...panel(sp.id, nameOf(sp)), job_id: job.id, job: `按评审改 ${todos.length} 条` }, result: { job_id: job.id } };
     }
+    case 'set_basics': {
+      const sp = await own(user, input.space_id);
+      const r = await saveBasics(sp.id, { ...(typeof input.role === 'string' ? { role: input.role } : {}), ...(typeof input.name === 'string' ? { name: input.name } : {}), ...(typeof input.tagline === 'string' ? { tagline: input.tagline } : {}) }, user.email, 'agent');
+      return { label: `改好了基本信息：${r.profile.name ? `${r.profile.name} · ` : ''}${r.profile.role || ''}`, ui: panel(sp.id, `${r.profile.name || ''} · ${r.profile.role || ''}`), result: { role: r.profile.role, name: r.profile.name, tagline: r.profile.tagline, title: r.title } };
+    }
     case 'set_spec': {
       const sp = await own(user, input.space_id);
       const cur = sp.jd_snapshot?.spec || {};
@@ -196,7 +203,7 @@ function systemPrompt(email: string) {
 
 出一个新空间：
 1. 用户第一句往往只说一句（「给高中生做一个程序员的生涯体验」）。从这句话里能推出来的先记下，缺的一次只问一件，别让他填表。
-2. locate 定位，用 ask_user 让他在粒度里选（问题一句话，选项写名字，如「程序员（常见叫法）」「后端开发工程师」「SRE 工程师」）。给高中生 / 生涯体验默认推荐常见叫法。
+2. locate 定位，用 ask_user 让他在粒度里选（问题一句话，选项只写职业名本身，如「程序员」「后端开发工程师」「SRE 工程师」——选项会原样变成空间的职业名，**不要**在选项里加「（常见叫法）」「（推荐）」这类括号说明，粒度可以在问题里说）。给高中生 / 生涯体验默认推荐常见叫法。
 3. 级别：用户原话里明说了四个级别之一（「生涯体验」「模拟实践 / 实训」「职业虚拟考核 / 上岗考核」「资质考核 / 考证」）才直接定；「职业体验」「了解一下」「给高中生做一个」这类不算说了级别，**一定先 ask_user 让他点**（这是 locate 之后的第一个问题），选项照抄这四个（由浅到深，括号里是证书）：${LEVEL_ORDER.map(f => `「${levelText(f)}」`).join('')}，按受众把最合适的放第一个。别解释每一级内部怎么排。
    生成要求：给谁看、要多深、考核多难最重要；必须有 / 不要的问一句就行。没说的按受众和级别先定默认（预设可参考：${PRESETS.map(p => `「${p.label}」`).join('')}），然后用 ask_user 复述一行确认：做什么｜级别｜给谁看｜多深｜多难｜必须有 / 不要，选项「就这样生成」「改一下」。
 4. create_space。做完会自动发来一句话告诉你空间编号，接着建议：排一天骨架（build_day）→ 写各章（write_chapters）→ 评审（review）。
@@ -212,6 +219,7 @@ function systemPrompt(email: string) {
 - 这一天几段、每段多深是用户定的：评审意见里要是还说「结构缺失 / 应该加段 / 补收尾章」，不要照做，也不要劝他加段；照他定的段数改每一段本身。
 - 用户说「第二章太难」「这一步换个场景」：先 space_detail 看清楚是哪一章哪一步，再 revise 出提案（对话里会显示改前改后，用户点采纳才写进去），别自己说「已改好」。
 - 整章不满意：write_chapters 传 chapter_ids 和 hint 重写。工位（虚拟操作台）的修改请用户到工作室点「✦ 改」。
+- 改职业名称 / 数字职人名字 / 一句话签名：set_basics（职业名只写名字本身）。
 - 生成要求变了：set_spec，然后问要不要按新要求重写（write_chapters 传没锁定的章）。
 - review 出来的待办分「必须改」（must，挡发布）和「可以更好」（nice）。达标（pass）= 没有必须改的，就直接建议发布，「可以更好」的提一句让他决定。没达标就问「一条条改还是一键改」：一键用 fix_by_review（默认只传 must 的 todo_ids，他要连 nice 一起改再全传）。一条条改时每条用 revise 出提案；用户点了采纳 / 不要，会自动发来一句，收到就接着下一条。
 - 工位（target=bench）的问题一键改不了：直接告诉他「这条要到工作室这一章的工位上点 ✦ 改 → 重新设计」，不要说成改好了；一键改返回「没有能一键改的」时，照实说。
