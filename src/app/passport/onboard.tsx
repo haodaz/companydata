@@ -54,15 +54,15 @@ export function Onboarding({ stage, store, say, onStage, onDone, goBook }: { sta
 /* ---------- ① 领取仪式 ---------- */
 function Ceremony({ store, onNext, onSkip }: { store: Store; onNext: () => void; onSkip: () => void }) {
   return (
-    <div className="tp-gd" role="dialog" aria-modal="true" aria-label="领取 ATA 人才护照">
+    <div className="tp-gd" role="dialog" aria-modal="true" aria-label="领到我的本事">
       <div className="tp-gd-cere">
-        <h1 className="tp-gd-h">恭喜你拿到这本 ATA 人才护照。<br />ATA 签发和认证，场景平台来用、来盖章；<br className="tp-br-m" />从高中到职场，一直在你手里。</h1>
+        <h1 className="tp-gd-h">恭喜你，有了自己的本事。<br />一本都是真事：ATA 认证，场景平台来用、来盖章；<br className="tp-br-m" />从高中到职场，一直在你手里。</h1>
         <div className="tp-gd-book"><i className="tp-ob-glow" /><Cover owner={`${store.holder.name}的可信人才档案`} /><i className="tp-auth-glint" /></div>
       </div>
-      <Npc mood="happy" line={`你好呀，我是${SPRITE_NAME}，你的护照精灵！往后我一直陪着你：哪张认证快到期、下一段该准备什么、去哪儿拿，我都先提醒你。先花一分钟，把第一页填上？`}>
+      <Npc mood="happy" line={`你好呀，我是${SPRITE_NAME}，你的本事精灵！往后我一直陪着你：哪张认证快到期、下一段该准备什么、去哪儿拿，我都先提醒你。先花一分钟，把第一页填上？`}>
         {() => <>
           <button type="button" className="tp-btn ghost sm" onClick={onSkip}>先不看引导</button>
-          <button type="button" className="tp-btn v sm" onClick={onNext}>打开我的护照</button>
+          <button type="button" className="tp-btn v sm" onClick={onNext}>打开我的本事</button>
         </>}
       </Npc>
     </div>
@@ -103,11 +103,11 @@ function Fill({ store, say, onNext, onSkip }: { store: Store; say: (m: string) =
   };
 
   const line = reply || ({
-    photo: '先给你的护照放一张照片吧？证件照那种就行，没有的话也可以先跳过。',
+    photo: '先给你的本事放一张照片吧？证件照那种就行，没有的话也可以先跳过。',
     nick: '大家平时怎么叫你？',
     bio: '用一句话介绍一下自己？在做什么、想往哪儿走，都行。',
     vis: '最后一个：你的联系方式，给谁看？',
-    done: '写好了！护照号和签发日期也盖上了——这就是你的第一页。接下来带你认认门？',
+    done: '写好了！编号和签发日期也盖上了——这就是你的第一页。接下来带你认认门？',
   } as Record<Q, string>)[q];
   const mood: SpriteState = reply ? 'happy' : q === 'done' ? 'happy' : q === 'bio' ? 'think' : 'talk';
   const defNick = p.nickname || holder.name;
@@ -152,7 +152,7 @@ const STEPS: { sel: string; line: string; mood: SpriteState }[] = [
   { sel: '.tp-book', line: '左右滑一滑就能翻页。每一枚签和章都能点开，看是谁签的、凭什么，还能查真伪。', mood: 'talk' },
   { sel: '[data-coach="add"]', line: '自己做过的事，点「加一条」。经历、作品、证书都行，我帮你盖一枚本人章。', mood: 'talk' },
   { sel: '[data-coach="get"]', line: '别人签发的签——ATA 考试和认证，还有各个场景平台的体验、真活、课题——去「去认证」里拿。想先看看效果，也能从演示签章库贴几张。', mood: 'think' },
-  { sel: '[data-coach="me"]', line: '在「我的」里可以定制我的人才护照：换封面、选纸张，再写一句自己的话烫在封面上。', mood: 'happy' },
+  { sel: '[data-coach="me"]', line: '在「我的」里可以定制你的本事：换封面、选纸张，再写一句自己的话烫在封面上。', mood: 'happy' },
   { sel: '[data-coach="share"]', line: '给谁看、看哪几页、看几天，都由你定。点「分享」生成一条链接，随时能撤回。', mood: 'talk' },
   { sel: '.tp-sp-fab', line: '以后有事就点右下角的我。我会一直盯着你的认证：快到期了提醒你复测，到了新阶段告诉你该准备哪张签、去哪儿拿，再帮你从长处排出下一步。', mood: 'happy' },
 ];
@@ -180,7 +180,7 @@ function Tour({ demo, onDone }: { demo: boolean; onDone: () => void }) {
   const dock = box && box.vw < 1024 && box.top + box.height / 2 > box.vh * 0.45 ? 'top' : 'bottom';
   if (i < 0) return (
     <div className="tp-coach" role="dialog" aria-modal="true" aria-label={`${SPRITE_NAME}带你看一圈`}>
-      <Npc mood="happy" line={`你好呀，我是${SPRITE_NAME}，这本护照的精灵。从高中到职场我一路陪着：哪张认证该复测、这一段该准备什么，我都先提醒你。带你在护照里认认门？`}>
+      <Npc mood="happy" line={`你好呀，我是${SPRITE_NAME}，你的本事精灵。从高中到职场我一路陪着：哪张认证该复测、这一段该准备什么，我都先提醒你。带你在本事里认认门？`}>
         {() => <><button type="button" className="tp-btn ghost sm" onClick={onDone}>先不用</button><button type="button" className="tp-btn v sm" onClick={() => setI(0)}>好呀</button></>}
       </Npc>
     </div>

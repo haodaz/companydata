@@ -75,7 +75,7 @@ function OwnerView({ store }: { store: Store }) {
   };
   const sheets = buildSheets({ holder, ctx, demos: demoClaims });
   const pages: BookPage[] = [
-    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开护照" onClick={() => go(1)}><Cover owner={`${holder.name}的可信人才档案`} hint="我的护照 · 点一下打开" /></button> },
+    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开我的本事" onClick={() => go(1)}><Cover owner={`${holder.name}的可信人才档案`} hint="我的本事 · 点一下打开" /></button> },
     ...sheets.map((s): BookPage => ({ key: s.key, tab: s.tab, color: s.color, render: () => s.node })),
   ];
   // 加完一条：渲染里调整状态（React 推荐的写法），等新条目出现在某页就翻过去
@@ -115,11 +115,11 @@ function OwnerView({ store }: { store: Store }) {
       return (
         <>
           {!a.verifyReq && <button type="button" className="tp-btn v block" onClick={() => { store.requestVerify(a.id).then(() => say('已申请平方核验：核验员会联系你补材料'), oops); close(); }}>申请平方核验</button>}
-          <button type="button" className="tp-btn red block" onClick={() => { store.removeItem(a.id).then(() => say('已从护照里删掉这一条'), oops); close(); }}>删掉这一条</button>
+          <button type="button" className="tp-btn red block" onClick={() => { store.removeItem(a.id).then(() => say('已从本事里删掉这一条'), oops); close(); }}>删掉这一条</button>
         </>
       );
     }
-    if (demoIds.has(openClaim.id)) return <button type="button" className="tp-btn red block" onClick={() => { store.removeItem(openClaim.id).then(() => say('已删掉这条演示签章'), oops); close(); }}>从护照里删掉这条演示签章</button>;
+    if (demoIds.has(openClaim.id)) return <button type="button" className="tp-btn red block" onClick={() => { store.removeItem(openClaim.id).then(() => say('已删掉这条演示签章'), oops); close(); }}>从本事里删掉这条演示签章</button>;
     if (openClaim.level === 'self' && openClaim.status === 'pending' && holder.demo) return <button type="button" className="tp-btn v block" onClick={() => { say('已申请平方核验（演示）'); close(); }}>申请平方核验</button>;
     const g = grantOf(openClaim.id);
     if (g && g.status === 'active') return <button type="button" className="tp-btn red block" onClick={() => { revoke(g); close(); }}>撤回这次授权</button>;
@@ -141,7 +141,7 @@ function OwnerView({ store }: { store: Store }) {
       return { content: done({ 结果: `已放进「${pageDef(o.page).title}」页（演示）` }), summary: `已${o.form === 'stamp' ? '盖' : '贴'}上演示「${o.label}」`, view: { kind: 'claim', id } };
     }
     if (c.name === 'update_profile') { await store.saveProfile({ ...profile, ...(a.nickname !== undefined ? { nickname: String(a.nickname) } : {}), ...(a.bio !== undefined ? { bio: String(a.bio) } : {}), ...(a.visibility !== undefined ? { visibility: a.visibility as Visibility } : {}) }); return { content: done({ 结果: '身份页已更新' }), summary: '身份页已更新', view: { kind: 'page', key: 'id' } }; }
-    if (c.name === 'update_look') { const l = { ...holder.look, ...(a as Partial<Look>) }; await store.saveLook(l); return { content: done({ 结果: '护照定制已保存' }), summary: [a.cover ? `封面换成${COVERS[l.cover].name}` : '', a.paper ? `纸张换成${PAPERS[l.paper].name}` : '', a.pattern ? `纹样换成${PATTERNS[l.pattern]}` : '', a.motto !== undefined ? (l.motto ? `封面写上「${l.motto}」` : '去掉了封面那句话') : ''].filter(Boolean).join('，'), view: a.paper && !a.cover && !a.pattern && a.motto === undefined ? { kind: 'page', key: 'id' } : { kind: 'cover' } }; }
+    if (c.name === 'update_look') { const l = { ...holder.look, ...(a as Partial<Look>) }; await store.saveLook(l); return { content: done({ 结果: '本事定制已保存' }), summary: [a.cover ? `封面换成${COVERS[l.cover].name}` : '', a.paper ? `纸张换成${PAPERS[l.paper].name}` : '', a.pattern ? `纹样换成${PATTERNS[l.pattern]}` : '', a.motto !== undefined ? (l.motto ? `封面写上「${l.motto}」` : '去掉了封面那句话') : ''].filter(Boolean).join('，'), view: a.paper && !a.cover && !a.pattern && a.motto === undefined ? { kind: 'page', key: 'id' } : { kind: 'cover' } }; }
     if (c.name === 'create_share') { const m = await store.createShare({ to: String(a.to), pages: a.pages as PageId[], days: Number(a.days) }); return { content: done({ 结果: '分享链接生成好了', 链接: m.url, 到期: fmtDay(m.createdAt + m.days * 86400000) }), summary: `已生成给「${m.to}」的分享，${m.days} 天有效`, view: { kind: 'tab', tab: 'share' } }; }
     if (c.name === 'revoke_share') { const g = store.grants.find(x => x.id === a.share_id); if (!g) throw new Error('没有这条分享'); await store.revoke(g); return { content: done({ 结果: `已撤回给「${g.to}」的授权` }), summary: `已撤回「${g.to}」的授权`, view: { kind: 'page', key: 'access' } }; }
     if (c.name === 'book_destination') { const b = await store.book(String(a.dest), String(a.slot)); const d = DESTINATIONS.find(x => x.id === a.dest); return { content: done({ 结果: '预约好了', 预约号: b.no }), summary: `已预约：${d?.title || ''} · ${b.slot}`, view: { kind: 'tab', tab: 'get' } }; }
@@ -174,7 +174,7 @@ function OwnerView({ store }: { store: Store }) {
           <div className="tp-top">
             <Ava color={profile.avatar} />
             <div className="tp-top-t">
-              <div className="tp-top-cap">MY ATA TALENT PASSPORT · 本人</div>
+              <div className="tp-top-cap">我的本事 · ATA 认证</div>
               <div className="tp-top-h">{holder.name}<small>{profile.nickname && profile.nickname !== holder.name ? `「${profile.nickname}」 · ` : ''}{holder.passportNo}</small></div>
             </div>
             {showNudge && nudge && (
@@ -202,8 +202,8 @@ function OwnerView({ store }: { store: Store }) {
           </div>}
           </div>
 
-          <nav className="tp-tabbar" aria-label="本人护照导航">
-            {([['book', '护照', 'book'], ['get', '去认证', 'star'], ['add', '加一条', 'plus'], ['share', '分享', 'eye'], ['me', '我的', 'pen']] as const).map(([k, label, ic]) => (
+          <nav className="tp-tabbar" aria-label="我的本事导航">
+            {([['book', '本事', 'book'], ['get', '去认证', 'star'], ['add', '加一条', 'plus'], ['share', '分享', 'eye'], ['me', '我的', 'pen']] as const).map(([k, label, ic]) => (
               <button type="button" key={k} data-coach={k} title={label} className={`${tab === k ? 'on' : ''}${k === 'add' ? ' plus' : ''}`} onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}>
                 {k === 'add'
                   ? <span aria-hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></svg></span>
@@ -235,7 +235,7 @@ function DemoLibSheet({ store, filter, onPick, onClose }: { store: Store; filter
       {close => (
         <>
           <div className="tp-dr-title" style={{ marginTop: 4 }}>演示签章库</div>
-          <p className="tp-card-p" style={{ margin: '4px 0 10px' }}>先拿演示的签和章把护照填起来看看效果。它们都标着「演示」，不是真的签发；真的要去「去认证」里考、做、接题拿。</p>
+          <p className="tp-card-p" style={{ margin: '4px 0 10px' }}>先拿演示的签和章把本事填起来看看效果。它们都标着「演示」，不是真的签发；真的要去「去认证」里考、做、接题拿。</p>
           <div className="tp-seg" style={{ marginBottom: 10 }}>
             <button type="button" className={f === 'all' ? 'on' : ''} onClick={() => setF('all')}>全部</button>
             {groups.map(p => <button type="button" key={p.id} className={f === p.id ? 'on' : ''} onClick={() => setF(p.id)}>{p.tab}</button>)}
@@ -292,7 +292,7 @@ function AddPanel({ store, onAdd, onOpen }: { store: Store; onAdd: (a: Omit<NewS
           <label className="tp-field"><span>链接</span><input className="tp-input" value={link} maxLength={120} onChange={e => setLink(e.target.value)} placeholder="选填" /></label>
         </div>
         <label className="tp-check-row"><input type="checkbox" checked={verify} onChange={e => setVerify(e.target.checked)} /><span>同时申请平方核验<small>核验员会对公开记录、联系出具方；核验期间仍显示「本人自述」。</small></span></label>
-        <button type="button" className="tp-btn v block" style={{ marginTop: 14 }} disabled={!title.trim() || full} onClick={submit}>{full ? `「本人填写」页最多 ${store.maxAdded} 条` : '盖进护照'}</button>
+        <button type="button" className="tp-btn v block" style={{ marginTop: 14 }} disabled={!title.trim() || full} onClick={submit}>{full ? `「本人填写」页最多 ${store.maxAdded} 条` : '盖进本事'}</button>
       </div>
       {store.added.length > 0 && (
         <div className="tp-card">
@@ -361,7 +361,7 @@ function DestSheet({ d, store, say, onClose }: { d: Destination; store: Store; s
         <div className="tp-booked">
           <Stamp s={{ shape: 'tag', top: 'BOOKED · 已预约', icon: d.icon === 'ata' ? 'check' : d.icon, main: d.ui?.main || '已预约', date: done.no, sub: d.gets, color: d.color }} seedKey={done.id} />
           <b>{d.ui?.done || '预约好了'}</b>
-          <span>完成后，{d.gets}会出现在你的护照里</span>
+          <span>完成后，{d.gets}会出现在你的本事里</span>
           <div className="tp-ticket">
             <span>去哪儿</span><span>{d.who}</span>
             <span>{d.ui ? '选的是' : '时间'}</span><span>{done.slot}</span>
@@ -382,7 +382,7 @@ function DestSheet({ d, store, say, onClose }: { d: Destination; store: Store; s
             <div>拿到</div><div>{d.gets} <LevelBadge level={d.level} /></div>
             <div>用时</div><div>{d.time}</div>
             <div>费用</div><div>{d.cost}</div>
-            <div>签发</div><div>{LEVELS[d.level].name} · 直接进护照</div>
+            <div>签发</div><div>{LEVELS[d.level].name} · 直接进本事</div>
             <div>适合</div><div>{d.fits}</div>
           </div>
           <div className="tp-field" style={{ marginTop: 14 }}><span>{d.ui?.pick || '选个时间'}</span>
@@ -444,7 +444,7 @@ function SharePanel({ store, onRevoke, onLog, say }: { store: Store; onRevoke: (
                 theme: 'grant', type: '授权签', typeEn: 'ACCESS · SCAN TO VIEW', no: `TP ${made.id.replace(/^s-/, '').replace(/\W/g, '').slice(0, 6).toUpperCase()} · ${made.days}D`,
                 fields: [['TO · 给谁', made.to], ['HOLDER · 持有人', h.name], ['PAGES · 几页', `${made.pages.length} 页`], ['VALID · 有效', `${made.days} 天 · ${fmtDay(made.createdAt + made.days * 86400000)}`], ['REVOCABLE · 撤回', '随时可撤'], ['ISSUED · 生成', fmtDay(made.createdAt)]],
                 mrz: [`Q<CHN${h.demo ? mrzLite(h) : h.passportNo.replace(/\W/g, '')}<<ACCESS<<${made.days}DAYS<<<<<<<<<<<<<<<<<<<<<<<<`.slice(0, 44), `TP${made.id.replace(/\W/g, '').slice(0, 10).toUpperCase()}CHN<<PAGES${made.pages.length}<<REVOCABLE<<<<<<<<<<<<<<<<<<<<<<`.slice(0, 44)],
-                issuerEn: 'ATA TALENT PASSPORT · 本人授权',
+                issuerEn: 'BENSHI · ATA 认证 · 本人授权',
               }} />
             </div>
             <div className="tp-link">{made.url}</div>
@@ -459,7 +459,7 @@ function SharePanel({ store, onRevoke, onLog, say }: { store: Store; onRevoke: (
       <div className="tp-card">
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <h2 className="tp-card-h" style={{ flex: 1 }}>查看记录</h2>
-          <button type="button" className="tp-btn ghost sm" onClick={onLog}>在护照里看</button>
+          <button type="button" className="tp-btn ghost sm" onClick={onLog}>在本事里看</button>
         </div>
         <p className="tp-card-p">谁看过、看了哪几页、还剩几天。</p>
         <div style={{ marginTop: 6 }}>
@@ -493,11 +493,11 @@ function CustomizeCard({ store, say }: { store: Store; say: (m: string) => void 
   const set = (patch: Partial<Look>) => { buzz(); setL(cur => ({ ...cur, ...patch })); };
   const save = () => {
     setConfirmN(n => n + 1);
-    store.saveLook(l).then(() => say('定制我的人才护照：已保存，护照和分享出去的那本都换上了'), e => say(`没存上：${(e as Error).message}`));
+    store.saveLook(l).then(() => say('定制我的本事：已保存，自己这本和分享出去的那本都换上了'), e => say(`没存上：${(e as Error).message}`));
   };
   return (
     <div className="tp-card">
-      <h2 className="tp-card-h">定制我的人才护照</h2>
+      <h2 className="tp-card-h">定制我的本事</h2>
       <p className="tp-card-p">挑一个封面、一种纸，再写一句自己的话烫在封面上。分享出去的那本也是这个样子。</p>
       <div className="tp-custom" style={lookVars(l)}>
         <div key={confirmN} className={`tp-custom-book${confirmN ? ' confirm' : ''}`} aria-hidden>
@@ -536,7 +536,7 @@ function ProfilePanel({ store, say, onReset, onReplay }: { store: Store; say: (m
   const [p, setP] = useState<Profile>(store.profile);
   const h = store.holder;
   const dirty = JSON.stringify(p) !== JSON.stringify(store.profile);
-  const save = () => { const next = { ...p, nickname: p.nickname.trim() }; store.saveProfile(next).then(() => say('个人信息已保存，护照里同步更新'), e => say(`没存上：${(e as Error).message}`)); };
+  const save = () => { const next = { ...p, nickname: p.nickname.trim() }; store.saveProfile(next).then(() => say('个人信息已保存，本事里同步更新'), e => say(`没存上：${(e as Error).message}`)); };
   return (
     <div className="tp-panel">
       <div className="tp-card">
@@ -545,7 +545,7 @@ function ProfilePanel({ store, say, onReset, onReplay }: { store: Store; say: (m
           <div style={{ minWidth: 0 }}>
             <div className="tp-dr-title" style={{ margin: 0 }}>{h.name}</div>
             <div className="tp-mono" style={{ fontSize: 12, color: '#C0262D' }}>{h.passportNo}</div>
-            <div style={{ fontSize: 12, color: '#6B7290' }}>{h.demo ? '姓名和护照号来自实名核验，不能在这里改' : '姓名取自平台账号，护照号是开通时定的，这里不能改'}</div>
+            <div style={{ fontSize: 12, color: '#6B7290' }}>{h.demo ? '姓名和编号来自实名核验，不能在这里改' : '姓名取自平台账号，编号是开通时定的，这里不能改'}</div>
           </div>
         </div>
         {!h.demo && <AvatarPicker store={store} say={say} />}
@@ -562,8 +562,8 @@ function ProfilePanel({ store, say, onReset, onReplay }: { store: Store; say: (m
       </div>
       <CustomizeCard store={store} say={say} />
       <div className="tp-card">
-        <h2 className="tp-card-h">这本护照只有你能进</h2>
-        <p className="tp-card-p">用你的账号登录就是自己的护照，别人进不来。要给别人看，用「分享」按页授权，随时能撤回。</p>
+        <h2 className="tp-card-h">你的本事只有你能进</h2>
+        <p className="tp-card-p">用你的账号登录就是自己的本事，别人进不来。要给别人看，用「分享」按页授权，随时能撤回。</p>
       </div>
       <div className="tp-reset">
         <button type="button" onClick={onReplay}>重看引导</button>

@@ -17,6 +17,6 @@ export async function GET(_req: Request, { params }: Ctx) {
     return Response.json({ ok: true, ...r.data }, { headers });
   } catch (e) {
     console.error('[passport/share]', (e as Error).message);
-    return Response.json({ ok: false, reason: 'error', error: '护照暂时打不开，请稍后再试' }, { status: 500 });
+    return Response.json({ ok: false, reason: 'error', error: '本事暂时打不开，请稍后再试' }, { status: 500 });
   }
 }

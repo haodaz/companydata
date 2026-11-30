@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     history = [...history, { role: 'user', text }];
   }
   let bundle;
-  try { bundle = await ownerBundle(own.user); } catch (e) { return Response.json({ ok: false, error: `护照读不出来：${(e as Error).message}` }, { status: 500 }); }
+  try { bundle = await ownerBundle(own.user); } catch (e) { return Response.json({ ok: false, error: `本事读不出来：${(e as Error).message}` }, { status: 500 }); }
 
   const enc = new TextEncoder();
   const stream = new ReadableStream({

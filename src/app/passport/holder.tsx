@@ -39,4 +39,4 @@ export const mrzLite = (h: HolderInfo) => (h.demo ? HOLDER.mrzName : (h.nameEn.t
 /** 名字 → 机读区：只留 A–Z，空格换成 <<；没有拉丁字母就用护照号 */
 export const mrzName = (s: string, fallback: string) => { const t = s.toUpperCase().replace(/[^A-Z ]+/g, ' ').trim().replace(/\s+/g, '<<'); return t || fallback.replace(/[^A-Z0-9]/g, ''); };
 /** 机读区第二行：护照号 + 国家 + 签发 / 到期日 */
-export const mrzLine2 = (h: HolderInfo) => `${h.passportNo.replace(/[^A-Z0-9]/g, '')}CHN${h.issuedAt.replace(/\D/g, '').slice(2, 8)}<${h.validUntil.replace(/\D/g, '').slice(2, 8)}TALENTPASS`;
+export const mrzLine2 = (h: HolderInfo) => `${h.passportNo.replace(/[^A-Z0-9]/g, '')}CHN${h.issuedAt.replace(/\D/g, '').slice(2, 8)}<${h.validUntil.replace(/\D/g, '').slice(2, 8)}BENSHI<ATA`;

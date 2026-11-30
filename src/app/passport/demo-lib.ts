@@ -37,7 +37,7 @@ export const DEMO_LIB: DemoOption[] = [
     key: 'vs-records', finish: 'foil', page: 'verify', form: 'visa', label: '鉴真签 · 履历逐条核对', sub: '6 条履历 · 5 条对上 · 1 条人工复核', level: 'vs', icon: 'check', color: '#4B3BD6',
     make: (h, id) => ({
       ...base(id, 'verify'), title: '鉴真签 · 履历逐条核对', issuer: 'vs',
-      statement: `${h.name}护照里的 6 条履历，平方逐条核对：5 条对上，1 条转人工复核。（演示）`,
+      statement: `${h.name}本事里的 6 条履历，平方逐条核对：5 条对上，1 条转人工复核。（演示）`,
       issuedAt: '2026.11.08', validUntil: '长期 · 履历更新时重核', level: 'vs', status: 'valid',
       method: '本人授权后，逐条对公开记录与单位回函；对不上的不删，照实标「人工复核」。',
       evidence: [ev('学历 · 本科', '学历公开查询（本人授权）· 对上'), ev('学位', '学位证书编号查询 · 对上'), ev('实习', '单位尚未回函 · 人工复核中', 'review'), ev('入职', '社保缴纳记录（本人授权）· 对上'), ev('转岗', '单位人力资源部回函 · 对上'), ev('ATA 成绩回链', 'ATA 成绩库比对 · 对上')],
@@ -161,7 +161,7 @@ export const DEMO_LIB: DemoOption[] = [
       ...base(id, 'work'), title: '真活签 · 门店毛利异常排查', issuer: 'enterprise', issuerName: '某连锁零售',
       statement: `某连锁零售在真活台出题「门店毛利异常排查」，${h.name}接题并交付，企业确认采纳。（演示）`,
       issuedAt: '2026.10.12', validUntil: '长期', level: 'enterprise', status: 'valid',
-      method: '企业出题 → 本人接题 → 交付 → 企业确认；真活台托管全过程，结果盖进护照。',
+      method: '企业出题 → 本人接题 → 交付 → 企业确认；真活台托管全过程，结果盖进本事。',
       evidence: [ev('题目原文', '找出 38 家门店里毛利异常的原因，给出可执行建议'), ev('交付物', '分析报告 12 页 + 异常看板'), ev('企业确认函', '财务总监签字（已脱敏）'), ev('修改记录', '3 轮修改，用时 9 天')],
       facts: [['企业评价', '「能直接拿去开会」'], ['结果', '找到 2 个原因：促销叠加、损耗漏记']],
       code: `DEMO-ZH-${D(id)}`,
@@ -174,7 +174,7 @@ export const DEMO_LIB: DemoOption[] = [
       ...base(id, 'work'), title: '真活签 · 会员复购下滑诊断', issuer: 'enterprise', issuerName: '某连锁茶饮',
       statement: `某连锁茶饮在真活台出题「会员复购下滑诊断」，${h.name}交付了诊断和三条挽回动作，企业确认结题。（演示）`,
       issuedAt: '2026.09.26', validUntil: '长期', level: 'enterprise', status: 'valid',
-      method: '企业出题 → 本人接题 → 交付 → 企业确认；真活台托管全过程，结果盖进护照。',
+      method: '企业出题 → 本人接题 → 交付 → 企业确认；真活台托管全过程，结果盖进本事。',
       evidence: [ev('题目原文', '近三个月会员复购率从 41% 降到 33%，找原因、给动作'), ev('交付物', '诊断报告 8 页 + 分群名单'), ev('企业确认', '运营负责人确认结题 · 评价 4.5 / 5')],
       facts: [['企业评价', '「分群很清楚，第二条动作已经在试」']],
       code: `DEMO-ZH-${D(id)}`,
@@ -187,9 +187,9 @@ export const DEMO_LIB: DemoOption[] = [
     key: 'str-analyst', page: 'strength', form: 'strength', label: '长处与发展 · 经营分析方向', sub: '找出异常 / 拆问题 / 写建议 + 发展计划', level: 'vs', icon: 'star', color: '#B8892E',
     make: (h, id) => ({
       ...base(id, 'strength'), title: '长处与发展 · 经营分析方向', issuer: 'joint',
-      statement: `从护照里已核验的签章归纳出${h.name}的前三项长处，并排出下一步：补「核对 AI 的结论」→ ATA 复测 → 去真活台接题。（演示）`,
+      statement: `从本事里已核验的签章归纳出${h.name}的前三项长处，并排出下一步：补「核对 AI 的结论」→ ATA 复测 → 去真活台接题。（演示）`,
       issuedAt: '2026.11.08', validUntil: '随新签章更新', level: 'vs', status: 'valid',
-      method: '考培一体：ATA 能力认证的分项结果，加上护照里已核验的签章（画像由平方支持），不用本人自述。',
+      method: '考培一体：ATA 能力认证的分项结果，加上本事里已核验的签章（画像由平方支持），不用本人自述。',
       evidence: [ev('ATA 能力签', '找出异常 4.6 / 把问题拆清楚 4.5 / 写成建议 4.1'), ev('真活签', '企业评价「能直接拿去开会」'), ev('短板', '核对 AI 的结论 3.4 / 5（五项最低）', 'review')],
       code: `DEMO-TPV-${D(id)}`,
       strength: {
@@ -203,9 +203,9 @@ export const DEMO_LIB: DemoOption[] = [
     key: 'str-ops', page: 'strength', form: 'strength', label: '长处与发展 · 运营方向', sub: '让 AI 干活 / 写成建议 / 拆问题 + 发展计划', level: 'vs', icon: 'star', color: '#9A6B1E',
     make: (h, id) => ({
       ...base(id, 'strength'), title: '长处与发展 · 运营方向', issuer: 'joint',
-      statement: `从护照里已核验的签章归纳出${h.name}的前三项长处，并排出下一步：补「找出异常」→ 再体验一个岗位 → 去真活台接题。（演示）`,
+      statement: `从本事里已核验的签章归纳出${h.name}的前三项长处，并排出下一步：补「找出异常」→ 再体验一个岗位 → 去真活台接题。（演示）`,
       issuedAt: '2026.10.02', validUntil: '随新签章更新', level: 'vs', status: 'valid',
-      method: '考培一体：ATA 能力认证的分项结果，加上护照里已核验的签章（画像由平方支持），不用本人自述。',
+      method: '考培一体：ATA 能力认证的分项结果，加上本事里已核验的签章（画像由平方支持），不用本人自述。',
       evidence: [ev('ATA 能力签', '让 AI 干对的活 4.0 / 写成建议 3.9 / 把问题拆清楚 3.8'), ev('短板', '核对 AI 的结论 2.9 / 5', 'review')],
       code: `DEMO-TPV-${D(id)}`,
       strength: {
@@ -222,7 +222,7 @@ export const DEMO_LIB: DemoOption[] = [
     make: (_h, id) => ({
       ...base(id, 'entries'), title: '暑期营地 · 人工智能入门营', issuer: 'platform', issuerName: '某升学服务平台',
       statement: '高二暑假参加某高校的人工智能入门营，结营项目获优秀。（演示）', issuedAt: '2019.08.03', validUntil: '长期', level: 'platform', status: 'valid',
-      method: '营地通过升学服务平台报名，结营证明由平台盖进护照。', evidence: [ev('结营证明', '某高校暑期营地 · 优秀营员')], code: `DEMO-CMP-${D(id)}`,
+      method: '营地通过升学服务平台报名，结营证明由平台盖进本事。', evidence: [ev('结营证明', '某高校暑期营地 · 优秀营员')], code: `DEMO-CMP-${D(id)}`,
       facts: [['阶段', '大中衔接'], ['盖章', '某升学服务平台']],
       stamp: { shape: 'oval', top: 'SUMMER CAMP · 营地', icon: 'book', main: 'AI 入门营', date: '2019.08 · 优秀', color: '#B4532A' },
     }),
@@ -232,7 +232,7 @@ export const DEMO_LIB: DemoOption[] = [
     make: (_h, id) => ({
       ...base(id, 'entries'), title: '大学先修 · 统计学导论', issuer: 'platform', issuerName: '某大学先修课程平台',
       statement: '高三下学期修完大学先修课「统计学导论」，结课成绩 A-。（演示）', issuedAt: '2020.05.30', validUntil: '长期', level: 'platform', status: 'valid',
-      method: '线上先修课，结课考试由平台组织，成绩盖进护照。', evidence: [ev('结课成绩', 'A- · 某大学先修课程平台')], code: `DEMO-PRE-${D(id)}`,
+      method: '线上先修课，结课考试由平台组织，成绩盖进本事。', evidence: [ev('结课成绩', 'A- · 某大学先修课程平台')], code: `DEMO-PRE-${D(id)}`,
       facts: [['阶段', '大中衔接'], ['盖章', '某大学先修课程平台']],
       stamp: { shape: 'cham', top: 'PRE-COLLEGE · 先修', icon: 'book', main: '统计导论 A-', date: '2020.05.30', sub: '大学先修课程平台', color: '#7A3FA0' },
     }),

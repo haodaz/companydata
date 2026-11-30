@@ -18,7 +18,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const { data, error } = await db.from('passport_items').update({ status: 'review', verify_requested_at: now, updated_at: now })
     .eq('passport_id', own.passport.id).eq('claim_no', id).eq('source', 'self').select('*').maybeSingle();
   if (error) return fail(error.message, 500);
-  if (!data) return fail('护照里没有这一条', 404);
+  if (!data) return fail('本事里没有这一条', 404);
   return Response.json({ ok: true, item: itemDTO(data as ItemRow) });
 }
 
@@ -29,6 +29,6 @@ export async function DELETE(req: Request, { params }: Ctx) {
   if (!CLAIM_NO_RE.test(id)) return fail('条目编号不对');
   const { data, error } = await db.from('passport_items').delete().eq('passport_id', own.passport.id).eq('claim_no', id).select('id');
   if (error) return fail(error.message, 500);
-  if (!data?.length) return fail('护照里没有这一条', 404);
+  if (!data?.length) return fail('本事里没有这一条', 404);
   return Response.json({ ok: true });
 }

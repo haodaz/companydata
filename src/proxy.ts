@@ -57,7 +57,8 @@ export async function proxy(req: NextRequest) {
   if (pathname === '/' && /(^|\.)baiyecollege\.com$/.test(host)) return NextResponse.rewrite(new URL('/college', req.url));
   // 人才护照的独立域名 atapassport.com（11-17）：放在 PROXIED 过滤之前，这个域名下所有路径都过一遍。
   // 裸域和 www 都直接服务护照（Vercel 上裸域已经 308 到 www，这里不再互相跳，免得死循环）
-  if (/^(www\.)?atapassport\.com$/.test(host)) {
+  // 2026-11-30 改名「本事」后加了 atabenshi.com（含 www），和 atapassport.com 走同一套；老域名照旧能用
+  if (/^(www\.)?(atapassport|atabenshi)\.com$/.test(host)) {
     // 根路径显示 /passport（地址栏保持 atapassport.com）；浏览器直接要的 /favicon.ico 给护照图标
     if (pathname === '/') return NextResponse.rewrite(new URL('/passport', req.url));
     if (pathname === '/favicon.ico') return NextResponse.rewrite(new URL('/passport/icon.svg', req.url));

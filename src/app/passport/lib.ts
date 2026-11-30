@@ -52,7 +52,7 @@ export function addedToClaim(a: AddedItem): Claim {
     issuedAt: a.createdAt, validUntil: '本人随时可改', level: 'self', status: a.verifyReq ? 'review' : 'pending',
     method: a.verifyReq ? '本人填写；已申请平方核验，核验员会联系本人补材料并对公开记录。' : '本人填写，尚未核验。和核验过的签章分开显示。',
     evidence: [
-      { label: '本人填写', detail: `${a.createdAt} 在护照里添加`, ok: true },
+      { label: '本人填写', detail: `${a.createdAt} 在本事里添加`, ok: true },
       ...(a.link ? [{ label: '附链接', detail: a.link, ok: true as const }] : []),
       { label: '平方核验', detail: a.verifyReq ? '已申请 · 排队中（演示）' : '未申请', ok: a.verifyReq ? 'review' as const : false },
     ],

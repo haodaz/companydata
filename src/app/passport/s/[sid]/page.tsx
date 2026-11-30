@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SHARE_SID } from '../../data';
 import { RealShareApp, ShareApp, VoidView } from '../../share';
 
-export const metadata: Metadata = { title: 'ATA 人才护照 · 分享给你', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '本事 · ATA 认证 · 分享给你', robots: { index: false, follow: false } };
 
 /** 到没到期（放在组件外：渲染里不直接调 Date.now） */
 const passed = (end: number) => Date.now() > end;
@@ -18,7 +18,7 @@ export default async function SharePage({ params, searchParams }: PageProps<'/pa
   const { sid } = await params;
   if (sid !== SHARE_SID) {
     if (/^[A-Za-z0-9_-]{24,64}$/.test(sid)) return <RealShareApp token={sid} />;
-    return <VoidView title="链接无效或已过期" text="这条分享链接对不上任何一本护照。请让对方重新分享一次。" />;
+    return <VoidView title="链接无效或已过期" text="这条分享链接对不上任何一份本事。请让对方重新分享一次。" />;
   }
   const sp = await searchParams;
   const t = parseInt(one(sp.t) || '', 36), d = Number(one(sp.d)) || 0;

@@ -1,5 +1,5 @@
 /**
- * 定制我的人才护照（迁移 075）：封面颜色、内页纸张、封面烫印纹样、封面一句话。
+ * 定制我的本事（原「定制我的人才护照」，迁移 075）：封面颜色、内页纸张、封面烫印纹样、封面一句话。
  * 颜色都走 CSS 变量，挂在 .tp-root（或预览的小护照）上：封面、烫金、书皮、纸面一起换，纸面换色有平滑过渡。
  * 纯数据模块：服务端接口也引它做白名单校验。
  */
@@ -15,7 +15,7 @@ export const MOTTO_MAX = 12;
 const GOLD = { foil: ['#B98E3E', '#F6E1A6', '#D2A95A', '#FFF3CC', '#C39648'], text: '#E6C987', line: '212, 180, 110', soft: '230, 201, 135', owner: '#F6E1A6' };
 const SILVER = { foil: ['#8E949C', '#E8ECF0', '#B4BAC2', '#FFFFFF', '#9AA0A8'], text: '#D6DBE0', line: '196, 202, 210', soft: '214, 219, 224', owner: '#EEF1F4' };
 export const COVERS: Record<CoverTheme, { name: string; c: [string, string, string]; metal: typeof GOLD }> = {
-  navy: { name: '深藏青', c: ['#2C3266', '#1A1D44', '#0F1130'], metal: GOLD },
+  navy: { name: '深藏青', c: ['#2E3D66', '#1E2A4A', '#111A30'], metal: GOLD },
   wine: { name: '酒红', c: ['#74243A', '#4E1424', '#2E0A14'], metal: GOLD },
   green: { name: '墨绿', c: ['#245441', '#163A2C', '#0B2119'], metal: GOLD },
   black: { name: '曜石黑', c: ['#38383C', '#1C1C1F', '#0C0C0D'], metal: SILVER },

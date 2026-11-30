@@ -26,10 +26,10 @@ export function VoidView({ title, text }: { title: string; text: string }) {
   return (
     <div className="tp-root"><div className="tp-app">
       <div className="tp-void"><div>
-        <Stamp s={{ shape: 'rect', top: 'INVALID · 无效', icon: 'lock', main: rv ? '已撤回' : '链接无效', date: 'TALENT PASSPORT', sub: rv ? '本人收回' : '或已过期', color: '#C0262D' }} seedKey="void" />
+        <Stamp s={{ shape: 'rect', top: 'INVALID · 无效', icon: 'lock', main: rv ? '已撤回' : '链接无效', date: 'BENSHI', sub: rv ? '本人收回' : '或已过期', color: '#C0262D' }} seedKey="void" />
         <h1>{title}</h1>
         <p>{text}</p>
-        <Link href="/passport" className="tp-btn ghost">回到 ATA 人才护照首页</Link>
+        <Link href="/passport" className="tp-btn ghost">回到本事首页</Link>
       </div></div>
     </div></div>
   );
@@ -49,7 +49,7 @@ function ShareView({ holder, profile, allowed, added, demos, to, days, until, in
   const sheets = buildSheets({ holder, ctx, demos: demoClaims, allowed });
   const [index, setIndex] = useState(() => (okClaim ? 1 + Math.max(0, sheets.findIndex(s => s.key === claims.get(okClaim)!.page || s.ids.includes(okClaim))) : 0));
   const pages: BookPage[] = [
-    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开护照" onClick={() => go(1)}><Cover owner={`${holder.name}的可信人才档案`} hint="点一下 · 或向左滑" /></button> },
+    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开本事" onClick={() => go(1)}><Cover owner={`${holder.name}的可信人才档案`} hint="点一下 · 或向左滑" /></button> },
     ...sheets.map((s): BookPage => ({ key: s.key, tab: s.tab, color: s.color, sealed: s.sealed, render: () => s.node })),
   ];
   const openClaim = open ? claims.get(open) : undefined;
@@ -63,14 +63,14 @@ function ShareView({ holder, profile, allowed, added, demos, to, days, until, in
           <div className="tp-app">
             {tag}
             <div className="tp-intro">
-              <div className="tp-eyebrow">ATA TALENT PASSPORT · 分享给你</div>
-              <h1 className="tp-intro-h">{holder.name}把 ATA 人才护照<br />交给<em>{to}</em>看</h1>
+              <div className="tp-eyebrow">本事 · ATA 认证 · 分享给你</div>
+              <h1 className="tp-intro-h">{holder.name}把自己的本事<br />晒给<em>{to}</em>看</h1>
               <div className="tp-hero"><div className="tp-hero-book"><Cover owner={`${holder.name}的可信人才档案`} /></div></div>
               <div className="tp-sharehead">
                 <span className="tp-lock" aria-hidden>✓</span>
                 <div style={{ minWidth: 0 }}><b>授权给 {to}</b><span>{grantLine}</span></div>
               </div>
-              <button type="button" className="tp-btn v tp-intro-go" onClick={() => { setIndex(0); setOpened(true); }}>查看护照</button>
+              <button type="button" className="tp-btn v tp-intro-go" onClick={() => { setIndex(0); setOpened(true); }}>看看 Ta 的本事</button>
               <small>左右滑动翻页 · 签和章都能点开 · 联系方式{VISIBILITY[profile.visibility]}{!holder.demo && holder.email ? `：${holder.email}` : ''}</small>
             </div>
           </div>
@@ -81,7 +81,7 @@ function ShareView({ holder, profile, allowed, added, demos, to, days, until, in
             {tag}
             <div className="tp-imm-top">
               <button type="button" className="tp-imm-back" onClick={() => { setOpen(null); setOpened(false); }}>‹ 授权信息</button>
-              <span className="tp-imm-who">{holder.name}的 ATA 人才护照 · 只读</span>
+              <span className="tp-imm-who">{holder.name}的本事 · 只读</span>
             </div>
             <Book pages={pages} index={Math.min(index, pages.length - 1)} onIndex={setIndex} keys={!open} immersive />
           </div>
@@ -122,18 +122,18 @@ export function RealShareApp({ token }: { token: string }) {
         if (!alive) return;
         if (d.ok) setSt({ kind: 'ok', data: d as ShareBundle });
         else if (d.reason === 'invalid' || d.reason === 'expired' || d.reason === 'revoked') setSt({ kind: 'fail', f: d as ShareFail });
-        else setSt({ kind: 'error', msg: d.error || '护照暂时打不开' });
+        else setSt({ kind: 'error', msg: d.error || '本事暂时打不开' });
       })
       .catch(() => { if (alive) setSt({ kind: 'error', msg: '网络不太好，刷新一下再试' }); });
     return () => { alive = false; };
   }, [token]);
-  if (!st) return <div className="tp-root"><div className="tp-app"><div className="tp-void"><div><p>正在打开护照…</p></div></div></div></div>;
-  if (st.kind === 'error') return <VoidView title="护照暂时打不开" text={st.msg} />;
+  if (!st) return <div className="tp-root"><div className="tp-app"><div className="tp-void"><div><p>正在打开本事…</p></div></div></div></div>;
+  if (st.kind === 'error') return <VoidView title="本事暂时打不开" text={st.msg} />;
   if (st.kind === 'fail') {
     const f = st.f;
     if (f.reason === 'revoked') return <VoidView title="本人已撤回这次授权" text="持有人收回了这条分享链接，里面的页已经封住。需要的话，请对方重新分享。" />;
     if (f.reason === 'expired') return <VoidView title="链接无效或已过期" text={`这次授权${f.at ? `已于 ${day8(f.at)} ` : '已经'}到期。需要的话，请持有人重新分享。`} />;
-    return <VoidView title="链接无效或已过期" text="这条分享链接对不上任何一本护照。请让对方重新分享一次。" />;
+    return <VoidView title="链接无效或已过期" text="这条分享链接对不上任何一份本事。请让对方重新分享一次。" />;
   }
   return <RealShareBody data={st.data} />;
 }

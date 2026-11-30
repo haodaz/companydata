@@ -181,8 +181,8 @@ export function Visa({ v, avatar, qrText, className, style }: { v: VisaArt; avat
     if (v.theme === 'grant') return (
       <g>
         <AtaSquare x={36} y={34} s={28} />
-        <text x={60} y={39} fontSize={17} fontWeight={900} fill={ink} fontFamily={SERIF}>ATA 人才护照</text>
-        <text x={22} y={62} fontSize={9} fontWeight={800} fill={ink} fillOpacity={0.7} fontFamily={MONO}>{v.issuerEn || 'ATA TALENT PASSPORT · 本人授权'}</text>
+        <text x={60} y={39} fontSize={17} fontWeight={900} fill={ink} fontFamily={SERIF}>本事 · ATA 认证</text>
+        <text x={22} y={62} fontSize={9} fontWeight={800} fill={ink} fillOpacity={0.7} fontFamily={MONO}>{v.issuerEn || 'BENSHI · ATA 认证 · 本人授权'}</text>
       </g>
     );
     // 鉴真签由平方验证；体验签、真活签写各自的场景平台
@@ -231,7 +231,7 @@ export function Visa({ v, avatar, qrText, className, style }: { v: VisaArt; avat
               </g>
             );
           })}
-          <Qr text={qrText || `TALENT-PASSPORT/VERIFY/${v.no.replace(/\s+/g, '')}`} x={496} y={106} size={112} col="#1D2450" pad={5} />
+          <Qr text={qrText || `BENSHI/VERIFY/${v.no.replace(/\s+/g, '')}`} x={496} y={106} size={112} col="#1D2450" pad={5} />
           <text x={166} y={276} fontSize={8.5} fontWeight={700} fill={ink} fillOpacity={0.65} fontFamily={MONO}>Signature of issuing officer · 签发</text>
           <path d={signature(170, 300, seed)} stroke={ink} strokeOpacity={0.8} strokeWidth={1.8} fill="none" strokeLinecap="round" />
           <g transform="translate(134 252)">
@@ -363,22 +363,19 @@ export function Paper({ tint }: { tint: string }) {
   );
 }
 
-/* ---------- 封皮：深藏青 + 金色烫字；ATA 签发，封面上只写 ATA ---------- */
+/* ---------- 封皮：深藏青 + 金色烫字；ATA 认证。2026-11-30 改名「本事」：圆形纹章换成 App 图标式的「本事」方块字标，红点 = ATA 认证 ---------- */
 export function CoverEmblem() {
   const id = sid(useId());
   return (
-    <svg viewBox="0 0 300 300" className="tp-cover-emblem" aria-hidden>
+    <svg viewBox="0 0 300 300" className="tp-cover-emblem" role="img" aria-label="本事 · ATA 认证">
       <defs>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1">{FOIL_STOPS.map(([o, v]) => <stop key={o} offset={o} style={{ stopColor: `var(${v[0]}, ${v[1]})` }} />)}</linearGradient>
       </defs>
-      <circle cx={150} cy={150} r={140} fill="none" stroke={`url(#${id}g)`} strokeWidth={5} />
-      <circle cx={150} cy={150} r={128} fill="none" stroke={`url(#${id}g)`} strokeWidth={1.5} />
-      <ArcText text="ATA TALENT PASSPORT · 人才护照" cx={150} cy={150} R={112} where="top" size={17} col="var(--ftext, #E6C987)" id={`${id}t`} weight={700} />
-      <ArcText text="ISSUED BY ATA · 全美在线签发" cx={150} cy={150} R={112} where="bottom" size={15} col="var(--ftext, #E6C987)" id={`${id}b`} weight={700} />
-      <circle cx={34} cy={150} r={3} style={{ fill: 'var(--ftext, #E6C987)' }} /><circle cx={266} cy={150} r={3} style={{ fill: 'var(--ftext, #E6C987)' }} />
-      <rect x={88} y={100} width={124} height={100} rx={10} fill="none" stroke={`url(#${id}g)`} strokeWidth={5} />
-      <text x={150} y={163} textAnchor="middle" fontSize={50} fontWeight={900} fill={`url(#${id}g)`} fontFamily={SANS} letterSpacing={2}>ATA</text>
-      <path d="M108 178H192" stroke={`url(#${id}g)`} strokeWidth={2.5} strokeLinecap="round" />
+      <rect x={22} y={22} width={256} height={256} rx={62} style={{ fill: 'rgba(255, 255, 255, .045)' }} stroke={`url(#${id}g)`} strokeWidth={5} />
+      <rect x={36} y={36} width={228} height={228} rx={50} fill="none" stroke={`url(#${id}g)`} strokeOpacity={0.5} strokeWidth={1.4} />
+      <text x={150} y={150} dominantBaseline="central" textAnchor="middle" fontSize={96} fontWeight={900} fill={`url(#${id}g)`} fontFamily={SANS} letterSpacing={-1}>本事</text>
+      <circle cx={262} cy={38} r={21} style={{ fill: 'var(--cv2, #1E2A4A)' }} />
+      <circle cx={262} cy={38} r={15} fill="#D33A3A" />
     </svg>
   );
 }
@@ -411,18 +408,13 @@ export function Cover({ owner, hint, className, look }: { owner?: string; hint?:
       <div className="tp-cover-in">
         <div className="tp-cover-top">
           <div className="tp-serif tp-foil tp-cover-brand">ATA 全美在线</div>
-          <div className="tp-mono tp-cover-sub">ISSUED BY ATA · 签发</div>
+          <div className="tp-mono tp-cover-sub">CERTIFIED BY ATA · 认证</div>
         </div>
         <CoverEmblem />
-        <div className="tp-serif tp-foil tp-cover-title"><small>ATA</small>人才护照</div>
-        <div className="tp-mono tp-cover-en">ATA TALENT PASSPORT</div>
+        <div className="tp-cover-en"><i className="tp-ata-dot" />ATA 认证 · BENSHI</div>
         <i className="tp-cover-rule" />
         {owner && <div className="tp-serif tp-cover-owner">{owner}</div>}
         {lk?.motto && <div className="tp-serif tp-foil tp-cover-motto">「{lk.motto}」</div>}
-        <div className="tp-cover-chiprow">
-          <i className="tp-chip" />
-          <svg viewBox="0 0 40 26" className="tp-epass" aria-hidden><rect x="1.5" y="1.5" width="37" height="23" rx="3" fill="none" strokeWidth="2" style={{ stroke: 'var(--ftext, #E6C987)' }} /><path d="M1.5 9H38.5M1.5 17H38.5" strokeWidth="2" style={{ stroke: 'var(--ftext, #E6C987)' }} /><circle cx="20" cy="13" r="4.5" strokeWidth="2" style={{ fill: 'var(--cv2, #1B1E44)', stroke: 'var(--ftext, #E6C987)' }} /></svg>
-        </div>
         {hint && <div className="tp-cover-hint">{hint}</div>}
       </div>
       <i className="tp-cover-sheen" />

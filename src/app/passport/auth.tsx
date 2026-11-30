@@ -20,7 +20,7 @@ function Shell({ title, sub, children }: { title: string; sub: string; children:
   return (
     <div className="tp-root tp-auth">
       <div className="tp-auth-in">
-        <div className="tp-auth-brand"><span className="tp-eyebrow">ATA 人才护照 · ATA TALENT PASSPORT</span></div>
+        <div className="tp-auth-brand"><span className="tp-eyebrow">本事 · ATA 认证</span></div>
         <div className="tp-auth-hero" aria-hidden>
           <div className="tp-auth-book"><Cover /><i className="tp-auth-glint" /></div>
         </div>
@@ -29,7 +29,7 @@ function Shell({ title, sub, children }: { title: string; sub: string; children:
           <p className="tp-auth-sub">{sub}</p>
           {children}
         </div>
-        <div className="tp-auth-foot">ATA 全美在线 签发 · ATA TALENT PASSPORT</div>
+        <div className="tp-auth-foot">本事 · ATA 认证 · BENSHI</div>
       </div>
     </div>
   );
@@ -55,7 +55,7 @@ export function PassportLogin() {
     } catch { setErr('网络不太好，再试一次'); } finally { setBusy(false); }
   };
   return (
-    <Shell title="打开你的 ATA 人才护照" sub="ATA 签发，场景平台来用；从高中到职场，一直在你手里。">
+    <Shell title="打开我的本事" sub="一本都是真事：ATA 认证，场景平台来用；从高中到职场，一直在你手里。">
       <form className="tp-card tp-login-form" onSubmit={submit}>
         <label className="tp-field"><span>邮箱</span><input className="tp-input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" /></label>
         <label className="tp-field"><span>密码</span><input className="tp-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="密码" /></label>
@@ -91,13 +91,13 @@ export function PassportPassword() {
     } catch { setErr('网络不太好，再试一次'); } finally { setBusy(false); }
   };
   return (
-    <Shell title="先设一个新密码" sub="只有你知道的密码，以后用它打开这本护照。">
+    <Shell title="先设一个新密码" sub="只有你知道的密码，以后用它打开你的本事。">
       <form className="tp-card tp-login-form" onSubmit={submit}>
         <label className="tp-field"><span>现在的密码</span><input className="tp-input" type="password" autoComplete="current-password" value={f.current} onChange={set('current')} /></label>
         <label className="tp-field"><span>新密码</span><input className="tp-input" type="password" autoComplete="new-password" value={f.next} onChange={set('next')} placeholder="至少 8 位，字母和数字都要有" /></label>
         <label className="tp-field"><span>再输一遍</span><input className="tp-input" type="password" autoComplete="new-password" value={f.again} onChange={set('again')} /></label>
         {err && <p className="tp-login-err" role="alert">{err}</p>}
-        <button type="submit" className="tp-btn v block" style={{ marginTop: 14 }} disabled={busy}>{busy ? '正在保存…' : '设好了，进护照'}</button>
+        <button type="submit" className="tp-btn v block" style={{ marginTop: 14 }} disabled={busy}>{busy ? '正在保存…' : '设好了，打开我的本事'}</button>
       </form>
     </Shell>
   );

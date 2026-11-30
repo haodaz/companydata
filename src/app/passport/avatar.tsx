@@ -44,7 +44,7 @@ export function AvatarPicker({ store, say }: { store: Store; say: (m: string) =>
       <div className="tp-row">
         <button type="button" className="tp-btn ghost sm" disabled={busy} onClick={() => ref.current?.click()}>{busy ? '正在上传…' : store.holder.photo ? '换一张' : '上传证件照'}</button>
       </div>
-      <small style={{ color: '#6B7290', fontSize: 12 }}>jpg / png / webp，2MB 以内；会自动裁成 4:5 证件照。只在你的护照和你授权的分享里显示。</small>
+      <small style={{ color: '#6B7290', fontSize: 12 }}>jpg / png / webp，2MB 以内；会自动裁成 4:5 证件照。只在你的本事和你授权的分享里显示。</small>
       <input ref={ref} type="file" accept={AVATAR_ACCEPT} hidden onChange={e => pick(e.target.files?.[0])} />
     </div>
   );

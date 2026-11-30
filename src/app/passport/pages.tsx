@@ -40,7 +40,7 @@ export function grantToClaim(g: Grant): Claim {
     id: `TP-AC-${g.id.replace(/^g-|^s-/, '').toUpperCase().slice(0, 8)}`, page: 'access', title: `查看授权 · ${g.to}`, issuer: 'self',
     statement: `本人授权「${g.to}」查看：${['身份', pages].filter(Boolean).join(' · ')}，${g.days} 天有效。用途：${g.purpose}。`,
     issuedAt: g.createdAt, validUntil: g.until, level: 'vs', status: g.status === 'active' ? 'valid' : g.status,
-    method: '本人在护照里按页授权；每次查看都记一笔，本人可随时撤回。',
+    method: '本人在本事里按页授权；每次查看都记一笔，本人可随时撤回。',
     evidence: [
       { label: '授权范围', detail: `身份${pages ? ' · ' + pages : ''}（其余页封住）`, ok: true },
       { label: '查看次数', detail: `${g.views} 次${g.lastView ? ` · 最后一次 ${g.lastView}` : ''}`, ok: true },
@@ -57,7 +57,7 @@ export function PageFrame({ def, no, part, thud, children }: { def: PageDef; no:
     <div className={`tp-page${thud ? ' tp-thud' : ''}`}>
       <Paper tint={def.tint} />
       <div className="tp-ph">
-        <div className="tp-ph-l">ATA 人才护照 · TALENT PASSPORT</div>
+        <div className="tp-ph-l">本事 · ATA 认证 · BENSHI</div>
         <div className="tp-ph-r"><b>{def.title}{part && part > 1 ? <small> · 续 {part}</small> : null}</b><span>{def.en}</span></div>
       </div>
       {children}
@@ -96,7 +96,7 @@ function IdPage({ ctx }: { ctx: PageCtx }) {
   const issued = ctx.writeIn || !!ctx.reveal?.has('no');
   return (
     <div className={ctx.writeIn ? 'tp-writein' : undefined} style={{ position: 'absolute', inset: 0 }}>
-      <button type="button" className={`tp-hit tp-id-photo ${rv('photo')}`} aria-label="护照签发详情" onClick={() => ctx.onOpen('TP-CL-0001')}>
+      <button type="button" className={`tp-hit tp-id-photo ${rv('photo')}`} aria-label="本事签发详情" onClick={() => ctx.onOpen('TP-CL-0001')}>
         <svg viewBox="0 0 128 160"><Portrait x={0} y={0} w={128} h={160} color={pr.avatar} ink="#1D2450" id="idp" /></svg>
         <i className="tp-visa-holo" />
       </button>
@@ -104,15 +104,15 @@ function IdPage({ ctx }: { ctx: PageCtx }) {
       <div className="tp-id-fields">
         <div><div className="tp-kv-k">姓名 · NAME</div><div className="tp-kv-v big">{h.name}</div></div>
         <div className={rv('nick')}><div className="tp-kv-k">昵称 · ALIAS</div><div className="tp-kv-v">{pr.nickname || '—'}</div></div>
-        <div className={rv('no')}><div className="tp-kv-k">护照号 · PASSPORT NO.</div><div className="tp-kv-v red">{h.passportNo}</div></div>
-        <div><div className="tp-kv-k">签发 · ISSUED BY</div><div className="tp-kv-v">{h.demo ? 'ATA 全美在线' : 'ATA 人才护照 · 内测'}</div></div>
+        <div className={rv('no')}><div className="tp-kv-k">编号 · NO.</div><div className="tp-kv-v red">{h.passportNo}</div></div>
+        <div><div className="tp-kv-k">签发 · ISSUED BY</div><div className="tp-kv-v">{h.demo ? 'ATA 全美在线' : '本事 · ATA 认证（内测）'}</div></div>
         <div className={rv('no')}><div className="tp-kv-k">签发 / 有效至</div><div className="tp-kv-v" style={{ fontFamily: MONO, fontSize: '3cqw' }}>{h.issuedAt} – {h.validUntil}</div></div>
       </div>
       <div className="tp-id-mid">
         <i className="tp-chip" />
         <div className="tp-id-chiptxt"><b>电子芯片</b><span>一碰就能查验真伪</span></div>
-        <button type="button" className="tp-hit tp-id-qr" style={{ position: 'relative' }} aria-label="查验护照" onClick={() => ctx.onOpen('TP-CL-0001')}>
-          <svg viewBox="0 0 100 100"><Qr text={`TALENT-PASSPORT/${h.passportNo}`} x={0} y={0} size={100} /></svg>
+        <button type="button" className="tp-hit tp-id-qr" style={{ position: 'relative' }} aria-label="查验本事" onClick={() => ctx.onOpen('TP-CL-0001')}>
+          <svg viewBox="0 0 100 100"><Qr text={`BENSHI/${h.passportNo}`} x={0} y={0} size={100} /></svg>
         </button>
       </div>
       <div className="tp-id-bio">
@@ -121,12 +121,12 @@ function IdPage({ ctx }: { ctx: PageCtx }) {
       </div>
       <div className={`tp-mrz ${rv('no')}`}>
         <svg viewBox="0 0 600 64">
-          {(h.demo ? [mrz(`P<CHN${HOLDER.mrzName}`), mrz('TP7Q3K9HM1CHN0203117F2903154TALENTPASS<<<06')] : [mrz(`P<CHN${mrzName(h.nameEn, h.passportNo)}`), mrz(mrzLine2(h))]).map((m, i) => (
+          {(h.demo ? [mrz(`P<CHN${HOLDER.mrzName}`), mrz('TP7Q3K9HM1CHN0203117F2903154BENSHI<ATA<<<06')] : [mrz(`P<CHN${mrzName(h.nameEn, h.passportNo)}`), mrz(mrzLine2(h))]).map((m, i) => (
             <text key={i} x={0} y={24 + i * 32} fontSize={21} fontWeight={600} fill="#3E4A6B" fontFamily={MONO} textLength={600} lengthAdjust="spacingAndGlyphs">{m}</text>
           ))}
         </svg>
       </div>
-      {issued && <div className="tp-issue-stamp"><Stamp s={{ shape: 'round', top: 'ISSUED · 签发', bottom: 'TALENT PASSPORT', icon: 'check', main: '签发', sub: h.issuedAt, color: '#C0262D' }} seedKey="issue" /></div>}
+      {issued && <div className="tp-issue-stamp"><Stamp s={{ shape: 'round', top: 'ISSUED · 签发', bottom: 'BENSHI · ATA 认证', icon: 'check', main: '签发', sub: h.issuedAt, color: '#C0262D' }} seedKey="issue" /></div>}
     </div>
   );
 }
@@ -265,8 +265,8 @@ export function PageBody({ id, ctx }: { id: PageId; ctx: PageCtx }) {
 /** 真实护照的身份页那条 claim：开通护照（内测），没做实名核验就照实写 */
 export function idClaimFor(h: HolderInfo): Claim {
   return {
-    id: 'TP-CL-0001', page: 'id', title: 'ATA 人才护照 · 开通（内测）', issuer: 'ata',
-    statement: `为${h.name}开通 ATA 人才护照（内测）。档案归本人所有，本人授权后对方才可查看。`,
+    id: 'TP-CL-0001', page: 'id', title: '本事 · 开通（内测）', issuer: 'ata',
+    statement: `为${h.name}开通本事（ATA 认证，内测）。档案归本人所有，本人授权后对方才可查看。`,
     issuedAt: h.issuedAt, validUntil: h.validUntil, level: 'self', status: 'declared',
     method: '内测账号登录后开通；尚未做实名核验，姓名和联系方式来自账号。',
     evidence: [
@@ -275,7 +275,7 @@ export function idClaimFor(h: HolderInfo): Claim {
       { label: '本人同意书', detail: '数据归本人；默认不公开，按页授权、可随时撤回', ok: true },
     ],
     code: `TPV-${h.passportNo.replace(/^TP-/, '')}`, hash: `id:${h.passportNo.replace(/\W/g, '').toLowerCase()}`,
-    facts: [['护照号', h.passportNo], ['开通', `${h.issuedAt} · 内测`]],
+    facts: [['编号', h.passportNo], ['开通', `${h.issuedAt} · 内测`]],
   };
 }
 
@@ -295,7 +295,7 @@ function EmptyBody({ def, ctx }: { def: PageDef; ctx: PageCtx }) {
   return (
     <div className="tp-empty" style={{ ['--c' as string]: def.tint }}>
       {visa
-        ? <div className="tp-empty-visa"><span>VISA · 签证贴位</span><b>{def.title}</b><em>{def.en} · NOT YET ISSUED</em></div>
+        ? <div className="tp-empty-visa"><span>VISA · 待贴的签</span><b>{def.title}</b><em>{def.en} · NOT YET ISSUED</em></div>
         : <div className="tp-empty-ring"><div><b>{def.tab}</b><span>NOT YET ISSUED</span></div></div>}
       <div className="tp-empty-t"><b>尚未签发</b><span>{EMPTY_HINT[def.id]}</span></div>
       {ctx.owner && (ctx.onGet || ctx.onLib) && (

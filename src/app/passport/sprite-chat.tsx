@@ -21,16 +21,16 @@ export interface ExecResult { content: string; summary: string; view?: ResultVie
 export interface OptionItem { id: string; title: string; sub: string; gets?: string; time?: string; cost?: string; tag?: string; say: string }
 export interface Options { kind: string; title: string; items: OptionItem[] }
 type Card = Confirm & { status: 'ask' | 'busy' | 'done' | 'no'; note?: string };
-export const QUICK = ['总结一下我现在的竞争力', '我现在这个阶段该准备什么认证', '这本护照怎么用', '帮我写一句分享给 HR 的话'];
+export const QUICK = ['总结一下我现在的竞争力', '我现在这个阶段该准备什么认证', '我的本事怎么用', '帮我写一句分享给 HR 的话'];
 
 /* 演示护照（韩梅梅）的预写回答：都照着她护照里的数据写。她现在在「从业」这一段：工作第三年，转做经营分析大半年，也想过转科研 */
 const DEMO_ANSWERS: Record<string, string> = {
-  [QUICK[0]]: '说三点：\n① ATA AI 能力认证 Level 4，五个分项里「找出异常」4.6 最高，「把问题拆清楚」4.5 也稳；\n② 做过一道企业确认采纳的真活——某连锁零售的门店毛利异常排查，企业原话是「能直接拿去开会」；\n③ 从高二到现在一路的章都在：ATA 考过三次，大学先修和营地、校招实习、入职和换方向都盖了章，7 条履历里 6 条已经核对上，大三那段实习是实习单位在护照里亲自确认的。\n短板也写在护照里：「核对 AI 的结论」3.4，五项里最低。初级会计证书还只是本人自述，没核验。',
+  [QUICK[0]]: '说三点：\n① ATA AI 能力认证 Level 4，五个分项里「找出异常」4.6 最高，「把问题拆清楚」4.5 也稳；\n② 做过一道企业确认采纳的真活——某连锁零售的门店毛利异常排查，企业原话是「能直接拿去开会」；\n③ 从高二到现在一路的章都在：ATA 考过三次，大学先修和营地、校招实习、入职和换方向都盖了章，7 条履历里 6 条已经核对上，大三那段实习是实习单位在本事里亲自确认的。\n短板也写在本事里：「核对 AI 的结论」3.4，五项里最低。初级会计证书还只是本人自述，没核验。',
   [QUICK[1]]: '你现在在「从业」这一段：工作第三年，转做经营分析大半年。我帮你盯着三件事：\n① ATA AI 能力签 2028.10 才到期，不急；但发展计划定了 2027.04 前复测，先把「核对 AI 的结论」从 3.4 补到 4.2，复测有望往上走一档；\n② 想在这一行站稳，再拿一枚企业认可的真活签，真活台的「供应商对账异常」正好对上你最强的「找出异常」；\n③ 你写过也在考虑转科研——那就先去实验室跟一个「会员消费行为」的课题，拿一枚科研章，两条路都不耽误。\n要我先帮你约 AI 能力认证复测吗？',
-  [QUICK[2]]: '这本护照由 ATA 签发，升学、校招、企业、实验室这些场景平台来用、来盖章；它从高中一直跟你到职场。平常就三件事：\n① 自己做过的事，在「加一条」里写，会盖一枚本人章（本人自述，待核验）；\n② 别人签发的签——ATA 考试和认证、AI 百业体验、企业真活、单位确认的经历、实验室课题——去「去认证」里拿，拿到就贴进护照；\n③ 要给谁看，点「分享」，给谁、看哪几页、看几天都由你定，随时能撤回，对方每看一次都记在「查看记录」。\n哪张签快到期、到了新阶段该准备什么，我会先提醒你。',
-  [QUICK[3]]: '可以这样写：\n「您好，这是我的 ATA 人才护照：ATA AI 能力认证 Level 4，做过某连锁零售的门店毛利异常排查并被企业采纳，履历经过核验。授权给您看身份、鉴真、ATA、真活和长处五页，14 天内有效。」\n要我按某个岗位再改一版吗？',
+  [QUICK[2]]: '你的本事由 ATA 签发和认证，升学、校招、企业、实验室这些场景平台来用、来盖章；它从高中一直跟你到职场。平常就三件事：\n① 自己做过的事，在「加一条」里写，会盖一枚本人章（本人自述，待核验）；\n② 别人签发的签——ATA 考试和认证、AI 百业体验、企业真活、单位确认的经历、实验室课题——去「去认证」里拿，拿到就贴进本事；\n③ 要给谁看，点「分享」，给谁、看哪几页、看几天都由你定，随时能撤回，对方每看一次都记在「查看记录」。\n哪张签快到期、到了新阶段该准备什么，我会先提醒你。',
+  [QUICK[3]]: '可以这样写：\n「您好，这是我的本事（ATA 认证）：ATA AI 能力认证 Level 4，做过某连锁零售的门店毛利异常排查并被企业采纳，履历经过核验。授权给您看身份、鉴真、ATA、真活和长处五页，14 天内有效。」\n要我按某个岗位再改一版吗？',
 };
-const GREET = `我是${SPRITE_NAME}，从高中到职场一直陪着你这本护照：哪张认证快到期、这个阶段该准备什么、下一枚签去哪儿拿，都可以问我。也可以直接让我帮你加一条、改简介、生成分享链接——要动护照的事，我会先给你一张确认卡。`;
+const GREET = `我是${SPRITE_NAME}，从高中到职场一直陪着你和你的本事：哪张认证快到期、这个阶段该准备什么、下一枚签去哪儿拿，都可以问我。也可以直接让我帮你加一条、改简介、生成分享链接——要改本事里的东西，我会先给你一张确认卡。`;
 
 /**
  * 签签的主动提醒（护照首页顶上一张小卡）：
@@ -43,7 +43,7 @@ export function spriteNudge(demo: boolean, claims: Claim[]): Nudge | null {
   const ata = claims.filter(c => c.page === 'ata');
   const dated = ata.map(c => ({ c, m: /^(\d{4})\.(\d{2})/.exec(c.validUntil) })).filter(x => x.m).sort((a, b) => a.m![0].localeCompare(b.m![0]));
   if (dated.length) { const { c, m } = dated[0]; return { text: `你的「${c.title}」${c.demo ? '（演示）' : ''}${m![1]}.${m![2]} 到期，可以提前准备复测。`, ask: QUICK[1] }; }
-  if (!ata.length) return { text: '护照里还没有 ATA 认证。告诉我你现在在哪个阶段，我帮你挑第一枚。', ask: QUICK[1] };
+  if (!ata.length) return { text: '本事里还没有 ATA 认证。告诉我你现在在哪个阶段，我帮你挑第一枚。', ask: QUICK[1] };
   return null;
 }
 
@@ -66,7 +66,7 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
   const happy = () => { setState('happy'); window.setTimeout(() => setState(s => (s === 'happy' ? 'idle' : s)), 2200); };
 
   const demoReply = useCallback((text: string) => {
-    const ans = DEMO_ANSWERS[text] || `这是演示护照，${SPRITE_NAME}只会回答上面四个问题。登录后，${SPRITE_NAME}才能回答你自己的问题。`;
+    const ans = DEMO_ANSWERS[text] || `这是演示用的本事，${SPRITE_NAME}只会回答上面四个问题。登录后，${SPRITE_NAME}才能回答你自己的问题。`;
     setBusy(true); setState('talk');
     let i = 0; const chars = Array.from(ans);
     const t = window.setInterval(() => {
@@ -146,7 +146,7 @@ export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat;
         <div className="tp-chat">
           <div className="tp-chat-head">
             <Sprite state={chat.busy && !chat.live ? 'think' : chat.live ? 'talk' : chat.state} />
-            <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示护照：先回答四个常见问题' : '一直陪着你这本护照，要改什么先给你确认'}</span></div>
+            <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示用的本事：先回答四个常见问题' : '一直陪着你和你的本事，要改什么先给你确认'}</span></div>
           </div>
           <div className="tp-chat-log" ref={log} aria-live="polite">
             <div className="tp-msg ai">{GREET}</div>
@@ -158,7 +158,7 @@ export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat;
                   ? <div key={v.key} className="tp-optcard"><div><b>{v.options.title}</b><span>{SPRITE_NAME}挑了 {v.options.items.length} 样，选一个</span></div><button type="button" className="tp-btn v sm" onClick={() => setRes(v.options)}>打开看看</button></div>
                   : <div key={v.key} className={`tp-msg ${v.kind}`}>{v.text}</div>)}
             {chat.live && <div className="tp-msg ai">{plain(chat.live)}</div>}
-            {chat.busy && !chat.live && <div className="tp-msg tool">{SPRITE_NAME}正在翻你的护照…</div>}
+            {chat.busy && !chat.live && <div className="tp-msg tool">{SPRITE_NAME}正在翻你的本事…</div>}
           </div>
           <div className="tp-quick">{QUICK.map(q => <button type="button" key={q} disabled={chat.busy} onClick={() => chat.send(q)}>{q}</button>)}</div>
           <div className="tp-chat-in">
@@ -181,7 +181,7 @@ function ResourceSheet({ options, onClose, onPick }: { options: Options; onClose
       {close => (
         <div className="tp-res">
           <div className="tp-dr-title" style={{ marginTop: 6 }}>{options.title}</div>
-          <p className="tp-card-p" style={{ margin: '2px 0 12px' }}>点一张，{SPRITE_NAME}帮你办；要动护照的事还会先给你确认。</p>
+          <p className="tp-card-p" style={{ margin: '2px 0 12px' }}>点一张，{SPRITE_NAME}帮你办；要改本事里的东西还会先给你确认。</p>
           <div className="tp-res-list">
             {options.items.map(it => (
               <div key={it.id} className="tp-res-card">
@@ -191,7 +191,7 @@ function ResourceSheet({ options, onClose, onPick }: { options: Options; onClose
                 <button type="button" className="tp-btn v sm" onClick={() => { onPick(it); close(); }}>就这个</button>
               </div>
             ))}
-            {!options.items.length && <p className="tp-card-p">这一类都已经在你的护照里了。</p>}
+            {!options.items.length && <p className="tp-card-p">这一类都已经在你的本事里了。</p>}
           </div>
         </div>
       )}

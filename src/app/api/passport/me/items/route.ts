@@ -41,6 +41,6 @@ export async function POST(req: Request) {
     };
   }
   const { data, error } = await db.from('passport_items').insert(row).select('*').single();
-  if (error) return fail(error.code === '23505' ? (b.source === 'demo' ? '这一条已经在护照里了' : '编号撞了，请再加一次') : error.message, error.code === '23505' ? 409 : 500);
+  if (error) return fail(error.code === '23505' ? (b.source === 'demo' ? '这一条已经在本事里了' : '编号撞了，请再加一次') : error.message, error.code === '23505' ? 409 : 500);
   return Response.json({ ok: true, item: itemDTO(data as ItemRow) });
 }

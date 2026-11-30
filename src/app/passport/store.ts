@@ -68,7 +68,7 @@ export function useDemoStore(): Store {
     requestVerify: id => { update(s => ({ ...s, added: s.added.map(x => (x.id === id ? { ...x, verifyReq: true } : x)) })); return ok(); },
     saveProfile: p => { update(s => ({ ...s, profile: p })); return ok(); },
     saveLook: l => { update(s => ({ ...s, look: l })); return ok(); },
-    uploadAvatar: () => Promise.reject(new Error('演示护照用的是插画证件照，登录后在自己的护照里上传')),
+    uploadAvatar: () => Promise.reject(new Error('演示用的本事是插画证件照，登录后在自己的本事里上传')),
     createShare: o => {
       const t = nowMs(), id = `s-${t.toString(36)}`;
       const q = buildShareQuery({ pages: o.pages, days: o.days, to: o.to, id, createdAt: t, state });

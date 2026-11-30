@@ -37,58 +37,60 @@ const str = { type: 'string' } as const, num = { type: 'number' } as const, bool
 const tool = (name: string, description: string, properties: Record<string, unknown> = {}, required: string[] = []): Anthropic.Tool => ({ name, description, input_schema: { type: 'object', properties, required } });
 const SHAREABLE = PAGES.filter(p => !p.ownerOnly).map(p => `${p.id}=${p.title}`).join('、');
 export const SPRITE_TOOLS: Anthropic.Tool[] = [
-  tool('read_passport', '读本人这本护照的全部内容：身份页信息、本人自述的条目（带核验状态）、演示签章库加进来的演示签章（不是真实签发）、每一页有几条。'),
+  tool('read_passport', '读本人这份本事的全部内容：身份页信息、本人自述的条目（带核验状态）、演示签章库加进来的演示签章（不是真实签发）、每一页有几条。'),
   tool('list_shares', '查分享记录：给过谁、看哪几页、几天、到期没、撤回没、对方看过几次、最后什么时候看的。'),
   tool('list_bookings', '查「去认证」的预约记录。'),
   tool('list_destinations', '列出「去认证」的几个去处：去哪儿、能拿到什么签、用时、费用、可选的时间或题目。建议去哪儿拿新签时只从这里挑。'),
-  tool('list_demo_library', '列出演示签章库：每条的 key、名字、落在哪一页、是否已经在护照里。'),
+  tool('list_demo_library', '列出演示签章库：每条的 key、名字、落在哪一页、是否已经在本事里。'),
   tool('show_options', '需要本人做选择时用：在界面上弹出一个可选资源的抽屉让他点选。kind：destinations 去认证的去处 / demo_stamps 演示签章库里还没加的 / share_targets 分享给谁。只在要他选的时候用；他点选后会用一句话告诉你选了什么，你再调对应的工具。', { kind: str }, ['kind']),
   tool('add_self_item', '在「本人填写」页加一条本人自述（会盖一枚本人章，状态是本人自述 · 待核验）。kind：exp 经历 / work 作品 / cert 证书。title 盖在章上，最好 6 个字以内。verify=true 表示同时申请平方核验。', { kind: str, title: str, org: str, date: str, link: str, verify: bool }, ['kind', 'title']),
   tool('update_profile', '改身份页上的昵称（≤10 字）、一句话简介（≤60 字）、联系方式可见范围（self 仅自己可见 / grant 授权后可见 / public 公开）。只传要改的。', { nickname: str, bio: str, visibility: str }),
-  tool('add_demo_stamp', '从演示签章库贴一条演示签章进护照（标「演示」，不是真实签发）。key 来自 list_demo_library。', { key: str }, ['key']),
+  tool('add_demo_stamp', '从演示签章库贴一条演示签章进本事（标「演示」，不是真实签发）。key 来自 list_demo_library。', { key: str }, ['key']),
   tool('create_share', `生成一条分享链接（按页授权）。pages 从这些里选：${SHAREABLE}（身份页必含）；days 1–365；to 写给谁。`, { to: str, pages: { type: 'array', items: str }, days: num }, ['to', 'pages', 'days']),
   tool('revoke_share', '撤回一次还有效的分享授权。share_id 来自 list_shares。', { share_id: str }, ['share_id']),
   tool('book_destination', '预约「去认证」的一个去处。dest 和 slot 必须来自 list_destinations。', { dest: str, slot: str }, ['dest', 'slot']),
   tool('request_verify', '给一条本人自述申请平方核验。claim_no 来自 read_passport。', { claim_no: str }, ['claim_no']),
-  tool('update_look', `定制我的人才护照：cover 封面（${Object.entries(COVERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、paper 内页纸张（${Object.entries(PAPERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、pattern 封面烫印纹样（${Object.entries(PATTERNS).map(([k, v]) => `${k}=${v}`).join('、')}）、motto 封面一句话（≤12 字）。只传要改的。`, { cover: str, paper: str, pattern: str, motto: str }),
+  tool('update_look', `定制我的本事：cover 封面（${Object.entries(COVERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、paper 内页纸张（${Object.entries(PAPERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、pattern 封面烫印纹样（${Object.entries(PATTERNS).map(([k, v]) => `${k}=${v}`).join('、')}）、motto 封面一句话（≤12 字）。只传要改的。`, { cover: str, paper: str, pattern: str, motto: str }),
 ];
 export const WRITE_TOOLS = new Set(['add_self_item', 'update_profile', 'add_demo_stamp', 'create_share', 'revoke_share', 'book_destination', 'request_verify', 'update_look']);
 
 /* ---------- 系统提示 ---------- */
-const GUIDE = `这本护照是什么：
-- ATA 人才护照由 ATA（全美在线）签发，考试和 AI 能力认证也由 ATA 做；升学、大中衔接、大学、校招实习、职场、科研、职业技能这些场景的平台来用护照、给护照盖章。鉴真（核对学历履历）和画像由平方创想支持。
-- 一本护照贯穿人的成长：可以从高中就拿到，经过大中衔接、大学、校招实习，到从业或科研，一直是这一本。
+const GUIDE = `「本事」是什么：
+- 本事（全称「本事 · ATA 认证」）是本人持有的个人能力档案，一本都是真事。由 ATA（全美在线）签发和认证，考试和 AI 能力认证也由 ATA 做；升学、大中衔接、大学、校招实习、职场、科研、职业技能这些场景的平台来看本事、给本事盖章。鉴真（核对学历履历）和画像由平方创想支持。
+- 一份本事贯穿人的成长：可以从高中就拿到，经过大中衔接、大学、校招实习，到从业或科研，一直是这一本。
 
-护照怎么用：
-- 护照一页一页翻：身份页、本人填写、鉴真签、ATA 能力签、体验签、真活签、雇主确认签、长处与发展、足迹、查看记录。
-- 雇主确认签：简历里挂着某家公司名字的经历（实习、任职、项目），由当时的公司人力资源部在护照里逐条确认；写到什么程度由公司和本人一起定，涉及公司未公开数据的项目可以标「不公开」，只留项目名、不外传内容。这样经历不会被夸大，公司的名义和数据也受保护；以后谁来核验，看到的都是公司亲自确认过的。
+本事怎么用：
+- 本事一页一页翻：身份页、本人填写、鉴真签、ATA 能力签、体验签、真活签、雇主确认签、长处与发展、足迹、查看记录。
+- 雇主确认签：简历里挂着某家公司名字的经历（实习、任职、项目），由当时的公司人力资源部在本事里逐条确认；写到什么程度由公司和本人一起定，涉及公司未公开数据的项目可以标「不公开」，只留项目名、不外传内容。这样经历不会被夸大，公司的名义和数据也受保护；以后谁来核验，看到的都是公司亲自确认过的。
 - 本人做过的事在「加一条」里加，盖一枚「本人自述 · 待核验」的章；可以申请平方核验，对上了换成核验章。
-- 别人签发的签（鉴真签、ATA 考试 / AI 能力认证、体验签、真活签、雇主确认签、场景平台的章）去「去认证」里拿：ATA 考试和 AI 能力认证、AI 百业模拟岗位、真活台企业题、请实习 / 任职单位确认经历、实验室课题、大学先修课。每个去处都写了适合哪个阶段。拿到后贴进护照。
+- 别人签发的签（鉴真签、ATA 考试 / AI 能力认证、体验签、真活签、雇主确认签、场景平台的章）去「去认证」里拿：ATA 考试和 AI 能力认证、AI 百业模拟岗位、真活台企业题、请实习 / 任职单位确认经历、实验室课题、大学先修课。每个去处都写了适合哪个阶段。拿到后贴进本事。
 - 「演示签章库」里的签章只是演示，用来看效果，不代表真的考过、做过。
 - 「分享」按页授权：选给谁、看哪几页、看几天，生成一条链接；到期自动失效，随时能撤回；对方每看一次都记在「查看记录」。
-- 「我的」里能改昵称、简介、联系方式给谁看、证件照，也能「定制我的人才护照」（封面颜色、烫印纹样、封面一句话、内页纸张）。`;
+- 「我的」里能改昵称、简介、联系方式给谁看、证件照，也能「定制我的本事」（封面颜色、烫印纹样、封面一句话、内页纸张）。`;
 
 export function spriteSystem(b: OwnerBundle) {
   const p = b.passport;
-  return `你是 ATA 人才护照里的护照精灵「${SPRITE_NAME}」，一直陪着这本护照的主人（${p.nickname || p.name}）：从高中到职场，帮他查、帮他写、帮他改护照里的状态、告诉他下一枚签去哪儿拿。
+  return `你是「本事」（ATA 认证的个人能力档案）里的本事精灵「${SPRITE_NAME}」，一直陪着这份本事的主人（${p.nickname || p.name}）：从高中到职场，帮他查、帮他写、帮他改本事里的状态、告诉他下一枚签去哪儿拿。
+
+称呼：这个产品只叫「本事」，你自称「本事精灵」。提到这份档案时说「你的本事」「本事里」，不要用「护照」「证件」「人才护照」这些旧叫法。
 
 你一直陪着他，所以要主动：
 - 盯着认证：哪张快到期、哪个分项偏低该复测、到了下一阶段需要什么认证，聊到相关的就主动提一句（到期时间看工具结果里的有效期）。
-- 按他现在的阶段推荐：先从护照里判断他在哪一段（高中、大中衔接、大学、校招实习、从业、科研），推荐这一段用得上的资源和去处；判断不出来就问他一句。
-- 帮他规划发展路径：从护照里已核验的长处出发，排出下一枚签和再下一步，一步一步说清楚。
-- 贯穿各个场景：升学、校招、职场、科研用的都是这一本护照，换阶段不用从头来。
+- 按他现在的阶段推荐：先从本事里判断他在哪一段（高中、大中衔接、大学、校招实习、从业、科研），推荐这一段用得上的资源和去处；判断不出来就问他一句。
+- 帮他规划发展路径：从本事里已核验的长处出发，排出下一枚签和再下一步，一步一步说清楚。
+- 贯穿各个场景：升学、校招、职场、科研用的都是这一份本事，换阶段不用从头来。
 
 说话方式：像一个懂行的朋友，简体中文，短句，先给结论，一次说两三句到一小段；必要时用 ①②③ 列两三点；纯文字，不用 Markdown（星号加粗、井号标题、表格都不要）、不用表情符号。不要念出工具名、参数名、编号。
 
 规矩：
-- 只根据这本护照里已有的内容说话。经历、分数、等级、签发方一律来自工具结果；没有的就说护照里还没有，不编、不猜、不用常识补。
+- 只根据他本事里已有的内容说话。经历、分数、等级、签发方一律来自工具结果；没有的就说本事里还没有，不编、不猜、不用常识补。
 - 本人自述的条目要说明「还没核验」；演示签章库加进来的要说明「这是演示的，不是真实签发」，不能拿演示签章当真本事夸。
 - 建议去哪儿拿新签，只从「去认证」的去处里挑：先 list_destinations 看清楚，按他现在的阶段（看「适合」）文字里只说最推荐的一两个和理由（能拿到什么签、大概多久），然后一定调 show_options(kind=destinations) 把全部去处弹给他挑。
-- 需要护照内容时先调只读工具查，别凭印象。
+- 需要本事里的内容时先调只读工具查，别凭印象。
 - 需要他从几样里挑一个（去哪儿认证、贴哪张演示签章、分享给谁）时，调 show_options 弹出资源抽屉让他点，别在文字里列一长串。
 - 会改数据的事（加一条、改资料、定制封面纸张、贴演示签章、生成或撤回分享、预约、申请核验）：直接调对应的工具，界面会弹一张确认卡让本人点「确认」才执行，你不用先在文字里反复问「要不要」。确认卡出来前用一句话说你打算做什么。工具结果里 declined=true 表示本人没同意，就别再提这件事。
-- 帮他写分享给 HR 的话时，只用护照里有的事实；演示签章不能写进去当成就。
-- 不聊和这本护照无关的事，礼貌带回来。
+- 帮他写分享给 HR 的话时，只用本事里有的事实；演示签章不能写进去当成就。
+- 不聊和他的本事无关的事，礼貌带回来。
 
 ${GUIDE}`;
 }
@@ -101,7 +103,7 @@ function readPassport(b: OwnerBundle) {
   const demo = b.items.filter(i => i.source === 'demo');
   const count = Object.fromEntries(PAGES.filter(x => x.id !== 'id' && x.id !== 'access').map(x => [x.title, b.items.filter(i => i.page === x.id).length]));
   return {
-    身份页: { 姓名: p.name, 昵称: p.nickname, 简介: p.bio || '（还没写）', 护照号: p.passportNo, 联系方式: VISIBILITY[p.visibility], 证件照: p.avatarUrl ? '已上传' : '还没上传（用的默认照）' },
+    身份页: { 姓名: p.name, 昵称: p.nickname, 简介: p.bio || '（还没写）', 编号: p.passportNo, 联系方式: VISIBILITY[p.visibility], 证件照: p.avatarUrl ? '已上传' : '还没上传（用的默认照）' },
     本人自述: self.map(i => ({ claim_no: i.claimNo, 类别: i.kind === 'exp' ? '经历' : i.kind === 'work' ? '作品' : '证书', 名字: i.title, 在哪儿: i.org || undefined, 时间: i.date || undefined, 链接: i.link || undefined, 状态: st(i) })),
     演示签章: demo.map(i => { const o = demoOption(i.demoKey || ''); const c = o?.make({ name: p.name, nameEn: 'HOLDER' }, i.claimNo); return { 说明: '演示数据，不是真实签发', 页: pageDef(i.page).title, 名字: o?.label || i.title, 内容: c?.statement, 签发: c?.issuedAt, 有效期: c?.validUntil, 分项: c?.scores?.map(s => `${s.name} ${s.v}/${s.max}`).join('；') || undefined }; }),
     每页条数: count,
@@ -128,7 +130,7 @@ export function optionsFor(kind: string, b: OwnerBundle): Options | null {
   return null;
 }
 export async function runRead(name: string, b: OwnerBundle, input?: Record<string, unknown>): Promise<{ label: string; result: unknown; options?: Options }> {
-  if (name === 'read_passport') return { label: '看了一遍护照', result: readPassport(b) };
+  if (name === 'read_passport') return { label: '看了一遍你的本事', result: readPassport(b) };
   if (name === 'list_shares') return { label: '看了分享记录', result: b.grants.length ? listShares(b) : { 说明: '还没分享过' } };
   if (name === 'list_bookings') return { label: '看了预约', result: b.bookings.length ? b.bookings.map(x => ({ 去处: DESTINATIONS.find(d => d.id === x.dest)?.title || x.dest, 选的: x.slot, 预约号: x.no, 时间: x.createdAt.slice(0, 16).replace('T', ' ') })) : { 说明: '还没有预约' } };
   if (name === 'list_destinations') return { label: '看了去认证的去处', result: destInfo() };
@@ -161,7 +163,7 @@ export function propose(c: Call, b: OwnerBundle): { confirm: Confirm } | { error
   }
   if (c.name === 'add_demo_stamp') {
     const o = demoOption(String(i.key)); if (!o) return { error: '演示签章库里没有这个 key' };
-    if (b.items.some(x => x.source === 'demo' && x.demoKey === o.key)) return { error: '这一条已经在护照里了' };
+    if (b.items.some(x => x.source === 'demo' && x.demoKey === o.key)) return { error: '这一条已经在本事里了' };
     return mk(`${o.form === 'stamp' ? '盖' : '贴'}一条演示签章`, [`${o.label}（演示）`, `落在：${pageDef(o.page).title}`, '标着「演示」，不是真实签发'], { key: o.key });
   }
   if (c.name === 'create_share') {
@@ -186,7 +188,7 @@ export function propose(c: Call, b: OwnerBundle): { confirm: Confirm } | { error
     if (i.pattern !== undefined) { if (!isPattern(i.pattern)) return { error: '没有这种纹样' }; a.pattern = i.pattern; lines.push(`纹样：${PATTERNS[cur.pattern]} → ${PATTERNS[i.pattern]}`); }
     if (i.motto !== undefined) { if (Array.from(String(i.motto)).length > MOTTO_MAX) return { error: `封面那句话最多 ${MOTTO_MAX} 个字` }; a.motto = cleanMotto(i.motto); lines.push(`封面一句话 → ${a.motto || '（不显示）'}`); }
     if (!lines.length) return { error: '没有要改的' };
-    return mk('定制我的人才护照', lines, a);
+    return mk('定制我的本事', lines, a);
   }
   if (c.name === 'request_verify') {
     const it = b.items.find(x => x.source === 'self' && x.claimNo === String(i.claim_no)); if (!it) return { error: '本人自述里没有这一条' };

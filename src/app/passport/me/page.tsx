@@ -7,7 +7,7 @@ import { SwitchAccount } from '../auth';
 import { OwnerApp } from '../owner';
 import { Cover } from '../art';
 
-export const metadata: Metadata = { title: '我的 ATA 人才护照', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: '我的本事 · ATA 认证', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -28,7 +28,7 @@ export default async function MyPassport({ searchParams }: PageProps<'/passport/
   let bundle;
   try { bundle = await ownerBundle(user); } catch (e) {
     console.error('[passport/me]', (e as Error).message);
-    return <Notice title="护照暂时打不开" text="网络不太好，或者护照这边正在维护。稍后再刷新一次试试。"><div style={{ display: 'grid', gap: 10, maxWidth: 280, margin: '0 auto' }}><Link href="/passport/me" className="tp-btn v">再试一次</Link><Link href="/passport" className="tp-btn ghost">回到人才护照首页</Link></div></Notice>;
+    return <Notice title="本事暂时打不开" text="网络不太好，或者本事这边正在维护。稍后再刷新一次试试。"><div style={{ display: 'grid', gap: 10, maxWidth: 280, margin: '0 auto' }}><Link href="/passport/me" className="tp-btn v">再试一次</Link><Link href="/passport" className="tp-btn ghost">回到本事首页</Link></div></Notice>;
   }
   return <OwnerApp mode={{ kind: 'real', bundle }} />;
 }
@@ -52,7 +52,7 @@ function Notice({ title, text, children }: { title: string; text: string; childr
 }
 function NotOpen() {
   return (
-    <Notice title="ATA 人才护照还在内测" text="现在只对受邀的内测账号开放，一人一本。你的账号暂时还进不来，开放了会第一时间告诉你。可以先看看演示护照长什么样。">
+    <Notice title="本事还在内测" text="现在只对受邀的内测账号开放，一人一本。你的账号暂时还进不来，开放了会第一时间告诉你。可以先看看演示用的本事长什么样。">
       <div style={{ display: 'grid', gap: 10, maxWidth: 280, margin: '0 auto' }}>
         <Link href="/passport" className="tp-btn v">先看演示</Link>
         <SwitchAccount />

@@ -14,7 +14,7 @@ export const canUsePassport = (role?: string | null) => !!role && PASSPORT_ROLES
 export async function requirePassportUser(req: Request): Promise<Response | null> {
   const u = await getSessionUser(req);
   if (!u) return Response.json({ ok: false, error: '请先登录' }, { status: 401 });
-  if (!canUsePassport(u.role)) return Response.json({ ok: false, error: '人才护照还没对这个账号开放' }, { status: 403 });
+  if (!canUsePassport(u.role)) return Response.json({ ok: false, error: '本事还没对这个账号开放' }, { status: 403 });
   return null;
 }
 import { DESTINATIONS, PAGES, type PageId, type Visibility } from '@/app/passport/data';
@@ -107,7 +107,7 @@ export async function ensurePassport(user: SessionUser): Promise<PassportRow> {
     const { data: again } = await db.from('passports').select('*').eq('user_id', user.userId).maybeSingle();
     if (again) return again as PassportRow;
   }
-  throw new Error('护照号生成失败，请重试');
+  throw new Error('编号生成失败，请重试');
 }
 
 export async function ownerBundle(user: SessionUser): Promise<OwnerBundle> {
@@ -132,7 +132,7 @@ export async function passportOwner(req: Request): Promise<{ user: SessionUser; 
   const denied = await requirePassportUser(req);
   if (denied) return denied;
   const user = (await getSessionUser(req))!;
-  try { return { user, passport: await ensurePassport(user) }; } catch (e) { return fail(`护照读不出来：${(e as Error).message}`, 500); }
+  try { return { user, passport: await ensurePassport(user) }; } catch (e) { return fail(`本事读不出来：${(e as Error).message}`, 500); }
 }
 
 export async function bookingRow(passportId: string, dest: string, slot: string) {
