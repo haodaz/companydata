@@ -34,7 +34,7 @@ export default async function MyPassport({ searchParams }: PageProps<'/passport/
 }
 
 const BLANK = {
-  passport: { passportNo: 'TP-PREV-IEW1', name: '林晓', email: 'preview@example.com', nickname: '晓', bio: '', visibility: 'grant' as const, avatarColor: '#1E9FD6', avatarUrl: null, issuedAt: '2026-11-17T02:00:00.000Z', validUntil: '2036-11-17', onboarded: false, look: { cover: 'navy' as const, paper: 'cream' as const, pattern: 'plain' as const, motto: '' } },
+  passport: { passportNo: 'BS-PREV-IEW1', name: '林晓', email: 'preview@example.com', nickname: '晓', bio: '', visibility: 'grant' as const, avatarColor: '#1E9FD6', avatarUrl: null, issuedAt: '2026-11-17T02:00:00.000Z', validUntil: '2036-11-17', onboarded: false, look: { cover: 'navy' as const, paper: 'cream' as const, pattern: 'plain' as const, motto: '' } },
   items: [], grants: [], bookings: [],
 };
 

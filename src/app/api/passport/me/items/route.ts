@@ -21,13 +21,13 @@ export async function POST(req: Request) {
   let row: Record<string, unknown>;
   if (b.source === 'demo') {
     const opt = demoOption(String(b.demoKey || ''));
-    if (!opt || !claimNo.startsWith('TP-CL-D')) return fail('演示签章库里没有这一条');
+    if (!opt || !/^(TP|BS)-CL-D/.test(claimNo)) return fail('演示签章库里没有这一条');
     const { count } = await db.from('passport_items').select('id', { count: 'exact', head: true }).eq('passport_id', pid).eq('source', 'demo');
     if ((count || 0) >= MAX_DEMO_ITEMS) return fail(`演示签章最多加 ${MAX_DEMO_ITEMS} 条`);
     row = { passport_id: pid, claim_no: claimNo, source: 'demo', page: opt.page, demo_key: opt.key, title: opt.label };
   } else {
     const kind = String(b.kind || '');
-    if (!['exp', 'work', 'cert'].includes(kind) || !claimNo.startsWith('TP-CL-U')) return fail('是什么没选对');
+    if (!['exp', 'work', 'cert'].includes(kind) || !/^(TP|BS)-CL-U/.test(claimNo)) return fail('是什么没选对');
     const title = clean(b.title, 16);
     if (!title) return fail('名字不能空');
     const { count } = await db.from('passport_items').select('id', { count: 'exact', head: true }).eq('passport_id', pid).eq('source', 'self');

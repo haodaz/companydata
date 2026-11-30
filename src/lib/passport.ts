@@ -54,8 +54,8 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 export const fail = (error: string, status = 400) => json({ ok: false, error }, status);
 const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = (n: number) => Array.from({ length: n }, () => AB[randomInt(AB.length)]).join('');
-/** 护照号：TP-XXXX-XXXX（去掉 0 O 1 I 这类容易看错的字） */
-export const newPassportNo = () => `TP-${rnd(4)}-${rnd(4)}`;
+/** 本事编号：BS-XXXX-XXXX（老数据仍是 TP-）（去掉 0 O 1 I 这类容易看错的字） */
+export const newPassportNo = () => `BS-${rnd(4)}-${rnd(4)}`;
 /** 分享 token：24 字节随机 → 32 位 base64url */
 export const newToken = () => randomBytes(24).toString('base64url');
 export const newBookingNo = (dest: string) => `${DESTINATIONS.find(d => d.id === dest)?.prefix || 'ATA'}-${rnd(6)}`;

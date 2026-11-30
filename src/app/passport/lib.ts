@@ -56,7 +56,7 @@ export function addedToClaim(a: AddedItem): Claim {
       ...(a.link ? [{ label: '附链接', detail: a.link, ok: true as const }] : []),
       { label: '平方核验', detail: a.verifyReq ? '已申请 · 排队中（演示）' : '未申请', ok: a.verifyReq ? 'review' as const : false },
     ],
-    code: `TPV-${a.id.slice(-6).toUpperCase()}`, hash: `sha256:${(seedOf(a.id + a.title) * 7919).toString(16).slice(0, 4)}…${seedOf(a.title).toString(16).padStart(4, '0').slice(0, 4)}`,
+    code: `BSV-${a.id.slice(-6).toUpperCase()}`, hash: `sha256:${(seedOf(a.id + a.title) * 7919).toString(16).slice(0, 4)}…${seedOf(a.title).toString(16).padStart(4, '0').slice(0, 4)}`,
     stamp,
   };
 }
@@ -91,7 +91,7 @@ export function parseExtras(x?: string): ShareExtras {
   try { const v = JSON.parse(b64d(x)); return v && typeof v === 'object' ? v as ShareExtras : {}; } catch { return {}; }
 }
 export function extrasToItems(ex: ShareExtras): AddedItem[] {
-  return (ex.i || []).slice(0, MAX_ADDED).map((r, i) => ({ id: `TP-CL-S${i + 1}${String(seedOf(r[1] || '')).slice(-3)}`, kind: (['exp', 'work', 'cert'].includes(r[0]) ? r[0] : 'exp') as AddKind, title: String(r[1] || '').slice(0, 24), org: String(r[2] || '').slice(0, 30), date: String(r[3] || '').slice(0, 12), verifyReq: !!r[4], createdAt: '本人填写' }));
+  return (ex.i || []).slice(0, MAX_ADDED).map((r, i) => ({ id: `BS-CL-S${i + 1}${String(seedOf(r[1] || '')).slice(-3)}`, kind: (['exp', 'work', 'cert'].includes(r[0]) ? r[0] : 'exp') as AddKind, title: String(r[1] || '').slice(0, 24), org: String(r[2] || '').slice(0, 30), date: String(r[3] || '').slice(0, 12), verifyReq: !!r[4], createdAt: '本人填写' }));
 }
 
 /** 演示护照分享出去的定制 */

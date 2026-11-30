@@ -37,7 +37,7 @@ export function grantToClaim(g: Grant): Claim {
       ? { shape: 'rect', top: 'EXPIRED · 已到期', icon: 'eye', main: short, date: `${g.until} 到期`, sub: `看过 ${g.views} 次`, color: GRANT_COL.expired }
       : { shape: 'rect', top: 'REVOKED BY HOLDER', icon: 'lock', main: '已撤回', date: g.revokedAt || '', sub: short, color: GRANT_COL.revoked };
   return {
-    id: `TP-AC-${g.id.replace(/^g-|^s-/, '').toUpperCase().slice(0, 8)}`, page: 'access', title: `查看授权 · ${g.to}`, issuer: 'self',
+    id: `BS-AC-${g.id.replace(/^g-|^s-/, '').toUpperCase().slice(0, 8)}`, page: 'access', title: `查看授权 · ${g.to}`, issuer: 'self',
     statement: `本人授权「${g.to}」查看：${['身份', pages].filter(Boolean).join(' · ')}，${g.days} 天有效。用途：${g.purpose}。`,
     issuedAt: g.createdAt, validUntil: g.until, level: 'vs', status: g.status === 'active' ? 'valid' : g.status,
     method: '本人在本事里按页授权；每次查看都记一笔，本人可随时撤回。',
@@ -96,7 +96,7 @@ function IdPage({ ctx }: { ctx: PageCtx }) {
   const issued = ctx.writeIn || !!ctx.reveal?.has('no');
   return (
     <div className={ctx.writeIn ? 'tp-writein' : undefined} style={{ position: 'absolute', inset: 0 }}>
-      <button type="button" className={`tp-hit tp-id-photo ${rv('photo')}`} aria-label="本事签发详情" onClick={() => ctx.onOpen('TP-CL-0001')}>
+      <button type="button" className={`tp-hit tp-id-photo ${rv('photo')}`} aria-label="本事签发详情" onClick={() => ctx.onOpen('BS-CL-0001')}>
         <svg viewBox="0 0 128 160"><Portrait x={0} y={0} w={128} h={160} color={pr.avatar} ink="#1D2450" id="idp" /></svg>
         <i className="tp-visa-holo" />
       </button>
@@ -111,7 +111,7 @@ function IdPage({ ctx }: { ctx: PageCtx }) {
       <div className="tp-id-mid">
         <i className="tp-chip" />
         <div className="tp-id-chiptxt"><b>电子芯片</b><span>一碰就能查验真伪</span></div>
-        <button type="button" className="tp-hit tp-id-qr" style={{ position: 'relative' }} aria-label="查验本事" onClick={() => ctx.onOpen('TP-CL-0001')}>
+        <button type="button" className="tp-hit tp-id-qr" style={{ position: 'relative' }} aria-label="查验本事" onClick={() => ctx.onOpen('BS-CL-0001')}>
           <svg viewBox="0 0 100 100"><Qr text={`BENSHI/${h.passportNo}`} x={0} y={0} size={100} /></svg>
         </button>
       </div>
@@ -183,9 +183,9 @@ function EntriesPage({ sheet, ctx }: { sheet: EntrySheet; ctx: PageCtx }) {
 
 /* ---------- 长处与发展 ---------- */
 const STRENGTHS = [
-  { id: 'TP-CL-0601', name: '找出异常', why: 'ATA 分项最高 · 真活被企业采纳', v: '4.6' },
-  { id: 'TP-CL-0602', name: '把问题拆清楚', why: 'ATA 4.5 · 体验「异常追问」段最高', v: '4.5' },
-  { id: 'TP-CL-0603', name: '写成建议', why: 'ATA 4.1 · 企业说「能直接拿去开会」', v: '4.1' },
+  { id: 'BS-CL-0601', name: '找出异常', why: 'ATA 分项最高 · 真活被企业采纳', v: '4.6' },
+  { id: 'BS-CL-0602', name: '把问题拆清楚', why: 'ATA 4.5 · 体验「异常追问」段最高', v: '4.5' },
+  { id: 'BS-CL-0603', name: '写成建议', why: 'ATA 4.1 · 企业说「能直接拿去开会」', v: '4.1' },
 ];
 function StrengthPage({ ctx }: { ctx: PageCtx }) {
   return (
@@ -201,15 +201,15 @@ function StrengthPage({ ctx }: { ctx: PageCtx }) {
           </button>
         ))}
         </div>
-        <button type="button" className="tp-hit" style={{ position: 'relative', textAlign: 'left' }} onClick={() => ctx.onOpen('TP-CL-0301')}>
+        <button type="button" className="tp-hit" style={{ position: 'relative', textAlign: 'left' }} onClick={() => ctx.onOpen('BS-CL-0301')}>
           <div className="tp-st-cap"><span>ATA 能力签 · 五个分项</span><span>满分 5</span></div>
           <div className="tp-bars">
-            {(ctx.claims.get('TP-CL-0301')?.scores || []).map(s => (
+            {(ctx.claims.get('BS-CL-0301')?.scores || []).map(s => (
               <div key={s.name} className={`tp-bar${s.v < 4 ? ' low' : ''}`}><span>{s.name}</span><i><b style={{ width: `${(s.v / s.max) * 100}%` }} /></i><span>{s.v.toFixed(1)}</span></div>
             ))}
           </div>
         </button>
-      <button type="button" className="tp-hit tp-plan" onClick={() => ctx.onOpen('TP-CL-0604')}>
+      <button type="button" className="tp-hit tp-plan" onClick={() => ctx.onOpen('BS-CL-0604')}>
         <div className="tp-plan-h"><b>发展计划</b><span>考培一体 · 2027.04 前</span></div>
         <div className="tp-steps">
           <div className="tp-step on"><i>1</i><b>补一项</b><span>核对 AI 的结论<br />3.4 → 4.2</span></div>
@@ -265,7 +265,7 @@ export function PageBody({ id, ctx }: { id: PageId; ctx: PageCtx }) {
 /** 真实护照的身份页那条 claim：开通护照（内测），没做实名核验就照实写 */
 export function idClaimFor(h: HolderInfo): Claim {
   return {
-    id: 'TP-CL-0001', page: 'id', title: '本事 · 开通（内测）', issuer: 'ata',
+    id: 'BS-CL-0001', page: 'id', title: '本事 · 开通（内测）', issuer: 'ata',
     statement: `为${h.name}开通本事（ATA 认证，内测）。档案归本人所有，本人授权后对方才可查看。`,
     issuedAt: h.issuedAt, validUntil: h.validUntil, level: 'self', status: 'declared',
     method: '内测账号登录后开通；尚未做实名核验，姓名和联系方式来自账号。',
@@ -274,7 +274,7 @@ export function idClaimFor(h: HolderInfo): Claim {
       { label: '实名核验', detail: '尚未进行', ok: false },
       { label: '本人同意书', detail: '数据归本人；默认不公开，按页授权、可随时撤回', ok: true },
     ],
-    code: `TPV-${h.passportNo.replace(/^TP-/, '')}`, hash: `id:${h.passportNo.replace(/\W/g, '').toLowerCase()}`,
+    code: `BSV-${h.passportNo.replace(/^(TP|BS)-/, '')}`, hash: `id:${h.passportNo.replace(/\W/g, '').toLowerCase()}`,
     facts: [['编号', h.passportNo], ['开通', `${h.issuedAt} · 内测`]],
   };
 }

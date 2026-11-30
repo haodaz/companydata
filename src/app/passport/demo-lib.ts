@@ -27,7 +27,7 @@ export interface DemoOption {
 /** 护照里盖了一条演示签章：id 就是 claim 编号 */
 export interface DemoItem { id: string; key: string; page: PageId; createdAt: string }
 
-const D = (id: string) => id.replace(/^TP-CL-/, '').slice(-6);
+const D = (id: string) => id.replace(/^(TP|BS)-CL-/, '').slice(-6);
 const ev = (label: string, detail: string, ok: true | 'review' | false = true) => ({ label, detail, ok });
 const base = (id: string, page: PageId) => ({ id, page, demo: true as const, hash: `demo:${D(id).toLowerCase()}…${page}` });
 
@@ -191,7 +191,7 @@ export const DEMO_LIB: DemoOption[] = [
       issuedAt: '2026.11.08', validUntil: '随新签章更新', level: 'vs', status: 'valid',
       method: '考培一体：ATA 能力认证的分项结果，加上本事里已核验的签章（画像由平方支持），不用本人自述。',
       evidence: [ev('ATA 能力签', '找出异常 4.6 / 把问题拆清楚 4.5 / 写成建议 4.1'), ev('真活签', '企业评价「能直接拿去开会」'), ev('短板', '核对 AI 的结论 3.4 / 5（五项最低）', 'review')],
-      code: `DEMO-TPV-${D(id)}`,
+      code: `DEMO-BSV-${D(id)}`,
       strength: {
         top: [{ name: '找出异常', why: 'ATA 分项最高 · 真活被企业采纳', v: '4.6' }, { name: '把问题拆清楚', why: 'ATA 4.5 · 体验「异常追问」段最高', v: '4.5' }, { name: '写成建议', why: 'ATA 4.1 · 企业说「能直接拿去开会」', v: '4.1' }],
         bars: [{ name: '把问题拆清楚', v: 4.5, max: 5 }, { name: '让 AI 干对的活', v: 4.2, max: 5 }, { name: '核对 AI 的结论', v: 3.4, max: 5 }, { name: '找出异常', v: 4.6, max: 5 }, { name: '写成建议', v: 4.1, max: 5 }],
@@ -207,7 +207,7 @@ export const DEMO_LIB: DemoOption[] = [
       issuedAt: '2026.10.02', validUntil: '随新签章更新', level: 'vs', status: 'valid',
       method: '考培一体：ATA 能力认证的分项结果，加上本事里已核验的签章（画像由平方支持），不用本人自述。',
       evidence: [ev('ATA 能力签', '让 AI 干对的活 4.0 / 写成建议 3.9 / 把问题拆清楚 3.8'), ev('短板', '核对 AI 的结论 2.9 / 5', 'review')],
-      code: `DEMO-TPV-${D(id)}`,
+      code: `DEMO-BSV-${D(id)}`,
       strength: {
         top: [{ name: '让 AI 干对的活', why: 'ATA 4.0 · 分工清楚，少返工', v: '4.0' }, { name: '写成建议', why: 'ATA 3.9 · 复盘结构完整', v: '3.9' }, { name: '把问题拆清楚', why: 'ATA 3.8 · 体验「需求评审」段最高', v: '3.8' }],
         bars: [{ name: '把问题拆清楚', v: 3.8, max: 5 }, { name: '让 AI 干对的活', v: 4.0, max: 5 }, { name: '核对 AI 的结论', v: 2.9, max: 5 }, { name: '找出异常', v: 3.3, max: 5 }, { name: '写成建议', v: 3.9, max: 5 }],
@@ -279,9 +279,9 @@ export function demoToClaim(d: DemoItem, h: DemoHolder): Claim | undefined {
 }
 export const rarityOf = (o: DemoOption) => (o.finish ? FINISH_TAG[o.finish] : undefined);
 /** 新的 claim 编号：U = 本人自述，D = 演示签章（客户端生成，服务端核对格式和唯一） */
-export const CLAIM_NO_RE = /^TP-CL-[UD][A-Z0-9]{6,12}$/;
+export const CLAIM_NO_RE = /^(TP|BS)-CL-[UD][A-Z0-9]{6,12}$/;
 export function newClaimNo(kind: 'U' | 'D') {
   const ab = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let s = ''; const r = new Uint32Array(8); crypto.getRandomValues(r); r.forEach(v => { s += ab[v % ab.length]; });
-  return `TP-CL-${kind}${s}`;
+  return `BS-CL-${kind}${s}`;
 }
