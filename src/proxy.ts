@@ -64,10 +64,13 @@ export async function proxy(req: NextRequest) {
     if (pathname === '/favicon.ico') return NextResponse.rewrite(new URL('/passport/icon.svg', req.url));
     // /bp：ATA 人才护照的电子 PPT（public/bp/ 下的静态页，源在 vsbp 的 ata-passport.html）
     // 2026-11-30：atabenshi.com/bp 显示「本事」版（public/bs/，源在 vsbp scratch/ata/ata-deck6-benshi.html）；atapassport.com/bp 仍是已发出的护照版
-    if ((pathname === '/bp' || pathname === '/bp/') && /atabenshi\.com$/.test(host)) return NextResponse.rewrite(new URL('/bs/index.html', req.url));
+    if ((pathname === '/bp' || pathname === '/bp/') && /atabenshi\.com$/.test(host)) return NextResponse.rewrite(new URL('/bs/hub.html', req.url));   // 资料首页：PPT + 几个视频
+    if ((pathname === '/bp/deck' || pathname === '/bp/deck/') && /atabenshi\.com$/.test(host)) return NextResponse.rewrite(new URL('/bs/index.html', req.url));   // 本事版电子 PPT
     if (pathname === '/bp' || pathname === '/bp/') return NextResponse.rewrite(new URL('/bp/index.html', req.url));
+    // 一分钟短片：atabenshi.com/film（public/bs/film.html）
+    if (pathname === '/film' || pathname === '/film/') return NextResponse.rewrite(new URL('/bs/film.html', req.url));
     // 只放行人才护照用得到的：页面和 public/passport 静态资源（都在 /passport 下）、/bp 电子 PPT、护照接口、登录 / 退出 / 我是谁 / 改密码、Next 自己的资源
-    const PASSPORT_OK = /^\/passport(\/|$)|^\/bp(\/|$)|^\/bs(\/|$)|^\/api\/passport\/|^\/api\/auth\/(login|logout|me|password)$|^\/_next\/|^\/__nextjs/;
+    const PASSPORT_OK = /^\/passport(\/|$)|^\/bp(\/|$)|^\/bs(\/|$)|^\/film\/?$|^\/api\/passport\/|^\/api\/auth\/(login|logout|me|password)$|^\/_next\/|^\/__nextjs/;
     // 其余（/lab、/office、/admin、/work、/college、/login、别的 /api 接口……）一律 302 回首页，这个域名摸不到别的页面和接口
     if (!PASSPORT_OK.test(pathname)) return NextResponse.redirect(new URL('/', req.url), 302);
   }
