@@ -40,7 +40,7 @@ export async function trainingRecord(t: any, s: any, opts: { shots?: boolean } =
     deliverable: s.deliverable || '',
     files: events.filter(e => e.type === 'file' && e.url && !removed.has(e.url)).map(e => ({ t: e.t, name: e.name, url: e.url, part: e.part })),
     screenshots: opts.shots === false || !['open', 'plugin'].includes(mode) ? [] : await shotsOf(s.id),
-    report: s.report ? { result: s.report.result || null, process: s.report.process || null, ai_use: s.report.ai_use || null, audit: s.report.audit || null, recording: s.report.recording ? { summary: s.report.recording.summary, frames: s.report.recording.frames, shots: s.report.recording.shots, duration: s.report.recording.duration } : null, generated_at: s.report.generated_at } : null,
+    report: s.report ? { result: s.report.result || null, process: s.report.process || null, ai_use: s.report.ai_use || null, fluency: s.report.fluency || null, audit: s.report.audit || null, recording: s.report.recording ? { summary: s.report.recording.summary, frames: s.report.recording.frames, shots: s.report.recording.shots, duration: s.report.recording.duration } : null, generated_at: s.report.generated_at } : null,
     score: s.score ?? null,
   };
 }

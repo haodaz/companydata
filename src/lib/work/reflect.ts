@@ -4,7 +4,14 @@
  * 都是选填：不答记「未作答」，不扣别的分。前后端共用（纯函数）。
  */
 export type FixWay = 'edit' | 'reask' | 'rewrite' | 'keep';
-export interface AiReflect { share?: number | null; best?: string; worst?: string; fix?: FixWay | '' }
+export interface AiReflect { share?: number | null; split?: string; best?: string; worst?: string; fix?: FixWay | '' }
+/** 题 1 的分工选项（v9 03 页：封闭选项 + 一个分值，30 秒答完） */
+export const SPLITS: { id: string; zh: string; en: string }[] = [
+  { id: 'ai_draft', zh: 'AI 起草，我修改', en: 'AI drafted, I revised' },
+  { id: 'me_frame', zh: '我定框架，AI 填内容', en: 'I set the frame, AI filled it in' },
+  { id: 'me_dictate', zh: '我口述，AI 整理', en: 'I dictated, AI organized' },
+  { id: 'mostly_ai', zh: '几乎全是 AI', en: 'Almost all AI' },
+];
 
 export const FIX_WAYS: { id: FixWay; zh: string; en: string }[] = [
   { id: 'edit', zh: '自己动手改了', en: 'Fixed it myself' },
@@ -13,13 +20,14 @@ export const FIX_WAYS: { id: FixWay; zh: string; en: string }[] = [
   { id: 'keep', zh: '没来得及处理 / 保留了', en: "Didn't get to it / kept it" },
 ];
 
-export const reflectFilled = (r?: AiReflect | null) => !!r && (r.share != null || !!r.best?.trim() || !!r.worst?.trim());
+export const reflectFilled = (r?: AiReflect | null) => !!r && (r.share != null || !!r.split || !!r.best?.trim() || !!r.worst?.trim());
 
 /** 规整成事件字段（截断、去空）；什么都没答返回 {} */
-export function reflectFields(r?: AiReflect | null): Partial<{ share: number; best: string; worst: string; fix: FixWay }> {
+export function reflectFields(r?: AiReflect | null): Partial<{ share: number; split: string; best: string; worst: string; fix: FixWay }> {
   if (!r) return {};
   const out: any = {};
   if (r.share != null && Number.isFinite(Number(r.share))) out.share = Math.max(0, Math.min(100, Math.round(Number(r.share))));
+  if (r.split && SPLITS.some(x => x.id === r.split)) out.split = SPLITS.find(x => x.id === r.split)!.zh;
   if (r.best?.trim()) out.best = r.best.trim().slice(0, 400);
   if (r.worst?.trim()) out.worst = r.worst.trim().slice(0, 400);
   if (r.fix && FIX_WAYS.some(f => f.id === r.fix)) out.fix = r.fix;
@@ -35,11 +43,12 @@ export function disclosureEvent(text: string | null | undefined, r?: AiReflect |
 }
 
 /** 给评分 / 报告读的一段话（引擎的「AI 参与说明」证据源） */
-export function reflectText(e: { text?: string; share?: number; best?: string; worst?: string; fix?: string } | null | undefined): string {
+export function reflectText(e: { text?: string; share?: number; split?: string; best?: string; worst?: string; fix?: string } | null | undefined): string {
   if (!e) return '';
   const fx = FIX_WAYS.find(f => f.id === e.fix)?.zh;
   return [
     e.text ? `AI 参与说明：${e.text}` : '',
+    e.split ? `分工：${e.split}` : '',
     e.share != null ? `自报 AI 贡献度：${e.share}%` : '',
     e.best ? `对 AI 最满意的一处：${e.best}` : '',
     e.worst ? `对 AI 最不满意的一处：${e.worst}` : '',

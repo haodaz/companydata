@@ -7,6 +7,7 @@ import { aiItemL, dimL, useL, useLang } from '@/lib/work/i18n';
 import { aiOnly, noAiLabel } from '@/lib/work/scale';
 import { useWorkScale } from '@/lib/work/scale-client';
 import { FluencyReport } from '@/components/work/FluencyReport';
+import { FluencyReportV9 } from '@/components/work/FluencyReportV9';
 
 const fmt = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const LV: Record<string, string> = { L1: '#c9ccd6', L2: '#ffd166', L3: '#3ddc97', L4: '#12a150' };
@@ -43,7 +44,7 @@ export function WorkReport({ report, participant, section = 'all', sid }: { repo
       </div>
       {G && !ai && r.items?.length >= 2 && <Overview items={r.items} cmp={c} />}
       {/* 平台选了潜历的 AI 驾驭量表（11-16）：这一块换成量表报告；改选之前交的卷还没有这一项，任务页可以补算 */}
-      {G && scale === 'fluency' && (report.fluency ? <FluencyReport f={report.fluency} sid={sid} /> : <Card title={L('AI 驾驭能力 · 7 维度', 'AI fluency · 7 dimensions')}><div style={{ color: '#888', fontSize: 13 }}>{L('这份是平台改用 AI 驾驭量表之前交的，还没按这套量表评；出任务方在任务页点「按 AI 驾驭量表补算」即可。', 'Submitted before this scale was switched on; the task owner can backfill it from the task page.')}</div></Card>)}
+      {G && scale === 'fluency' && (report.fluency ? (report.fluency.scale === 'v9' ? <FluencyReportV9 f={report.fluency} sid={sid} /> : <FluencyReport f={report.fluency} sid={sid} />) : <Card title={L('AI 驾驭能力 · 7 维度', 'AI fluency · 7 dimensions')}><div style={{ color: '#888', fontSize: 13 }}>{L('这份是平台改用 AI 驾驭量表之前交的，还没按这套量表评；出任务方在任务页点「按 AI 驾驭量表补算」即可。', 'Submitted before this scale was switched on; the task owner can backfill it from the task page.')}</div></Card>)}
       {G && scale !== 'fluency' && u?.score != null && <AiUse u={u} />}
       {section === 'all' && report.next_step && <Card title={L('如果再给一天，先改哪里（候选人提交时写的）', 'With one more day, what to improve first (written by the candidate at submission)')}><div style={{ fontSize: 13.5, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>{report.next_step}</div></Card>}
       {/* 屏幕记录（11-10 潜历：原始录屏不给招聘方看）：只给 AI 看图写的概述，逐时间点的记录在作答历程里；原图不展示 */}

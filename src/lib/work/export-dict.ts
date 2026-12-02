@@ -42,5 +42,5 @@ export const RECORD_DICT: [string, string][] = [
   ['deliverable', '提交时的交付物文本'],
   ['files', '上传的附件 { t, name, url, part }（已删除的不在里面）'],
   ['screenshots', '屏幕记录的原始截图 { t, url }，开放模式和插件模式才有；每张的 AI 解读是 events 里的 screen'],
-  ['report', '评分结果：result 回答质量（逐条分 + 证据）、process 作答过程（六维 + 高光 / 风险）、ai_use AI 使用（五项档位 + 证据 + 负向 + AI 参与说明比对）、audit 提交后逐段审计笔记、recording 屏幕记录概述'],
+  ['report', '评分结果：result 回答质量（逐条分 + 证据）、process 作答过程（六维 + 高光 / 风险）、ai_use AI 使用（五项档位 + 证据 + 负向 + AI 参与说明比对）、fluency AI 驾驭量表（平台评分方式选了它才有；v9：21 项每项的档位 / 分 / 命中次数 / 证据原话 / 判定理由 / 完整依据 basis、维度分、总分、伦理与合规、交付后两问）、audit 提交后逐段审计笔记、recording 屏幕记录概述'],
 ];

@@ -149,7 +149,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // 补算潜历「AI 驾驭能力」量表（11-16）：平台改选这套量表之前交的卷没有这一项；同上，一次 4 份、前端循环到 remaining = 0
   if (body.fluency) {
     const { data: ss } = await db.from('work_sessions').select('id, report, events, ai_chat, deliverable').eq('task_id', t.id).not('report', 'is', null);
-    const todo = (ss || []).filter((x: any) => x.report?.result && !x.report?.auditing && (body.force || !x.report?.fluency));
+    const todo = (ss || []).filter((x: any) => x.report?.result && !x.report?.auditing && (body.force || !x.report?.fluency || ((process.env.FLUENCY_ENGINE || 'v9') === 'v9' && x.report.fluency.scale !== 'v9')));
     const batch = todo.slice(0, 4);
     const task = { id: t.id, env: t.task?.env || { type: 'doc' }, problem: t.problem, task: t.task, materials: t.materials, rubric: t.rubric };
     let done = 0;

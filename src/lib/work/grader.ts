@@ -380,6 +380,11 @@ export async function fluencyOf(task: WorkTask, events: WorkEvent[], aiChat: { t
       }
     } catch (e) { console.warn('[work-grade] 外部 AI 提问没抽出来', String((e as any)?.message).slice(0, 120)); }
   }
+  // 12-02 起默认按潜历 v9（21b，宇宁 v4 代码）评；FLUENCY_ENGINE=v3 / committee 退回老评法（对照用）
+  if ((process.env.FLUENCY_ENGINE || 'v9') === 'v9') {
+    const { assessV9 } = await import('@/lib/work/fluency/v9');
+    return assessV9({ task: { title: task.task.title, brief: task.task.brief, materials: task.materials.map(m => ({ id: m.id, title: m.title, content: m.content })) }, chat: aiChat, events, deliverable, outside, agent: (task as any).env?.type === 'agent' || (task.task as any)?.env?.type === 'agent', institution }) as unknown as Awaited<ReturnType<typeof assessFluency>>;   // 形状不同（scale: 'v9'），报告页按 scale 分开画
+  }
   // 任务类型 / 结构标签同一道题只判一次、存在题上（11-17：每次让模型判会跳，C_elig 跟着变，出不出总分也跟着变）
   const saved = (task.task as any).fluency_profile || null, id = (task as any).id as string | undefined;
   const rep = await assessFluency({

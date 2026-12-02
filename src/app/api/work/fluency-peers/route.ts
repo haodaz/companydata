@@ -10,8 +10,10 @@ export async function GET(req: NextRequest) {
   if (!/^[0-9a-f-]{36}$/i.test(sid)) return NextResponse.json({ ok: false, error: 'bad sid' }, { status: 400 });
   const { data: me } = await db.from('work_sessions').select('task_id').eq('id', sid).maybeSingle();
   if (!me) return NextResponse.json({ ok: false, error: 'not found' }, { status: 404 });
-  const { data: ss } = await db.from('work_sessions').select('id, participant, overall:report->fluency->overall, dims:report->fluency->dims').eq('task_id', me.task_id).not('submitted_at', 'is', null);
-  const rows = ((ss || []) as any[]).filter(s => !s.participant?.preview && typeof s.overall === 'number');
+  const { data: ss } = await db.from('work_sessions').select('id, participant, scale:report->fluency->>scale, overall:report->fluency->overall, dims:report->fluency->dims').eq('task_id', me.task_id).not('submitted_at', 'is', null);
+  // v3（0–5 连续）和 v9（1/3/5 三档）口径不同，只和同一版比（12-02）
+  const myScale = ((ss || []) as any[]).find(s => s.id === sid)?.scale || null;
+  const rows = ((ss || []) as any[]).filter(s => !s.participant?.preview && typeof s.overall === 'number' && (s.scale || null) === myScale);
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const avgMax = (vs: number[]) => (vs.length ? { avg: r2(vs.reduce((a, b) => a + b, 0) / vs.length), max: Math.max(...vs) } : { avg: null, max: null });
   const tot = rows.map(s => s.overall as number);

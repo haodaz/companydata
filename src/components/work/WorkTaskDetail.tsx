@@ -48,7 +48,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
   const [aiBusy, setAiBusy] = useState('');
   // 平台选了 AI 驾驭量表（11-16）：补的是这一项
   const fl = scale === 'fluency';
-  const needAi = graded.filter((s: any) => s.report?.result && (fl ? !s.report?.fluency : !('ai_use' in (s.report || {})))).length;
+  const needAi = graded.filter((s: any) => s.report?.result && (fl ? s.report?.fluency?.scale !== 'v9' : !('ai_use' in (s.report || {})))).length;
   const backfillAi = async () => {
     const token = (shareLink.match(/\/work\/([^/?#]+)/) || [])[1];
     if (!token || !ownerKey) return;
@@ -155,6 +155,21 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
     const blob = new Blob(['\ufeff' + [head.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `候选名单-${(T.task?.title || '真活').slice(0, 20)}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
+  // AI 驾驭量表评分表（12-02 宇宁：所有维度的评分和理由要存在后台、能拿出来）：一场一行的总表 + 一场一项一行的分项（分、档、命中、评语、完整依据）+ 合规
+  const exportFluency = async () => {
+    const XLSX = await import('xlsx');
+    const rows = graded.filter((s: any) => s.report?.fluency?.scale === 'v9');
+    if (!rows.length) { message.info('还没有按 v9 评过的作答（老的作答点「按 AI 驾驭量表补算」重算）'); return; }
+    const who = (s: any) => s.participant?.name || `P${String(s.id).slice(0, 6)}`;
+    const sum = rows.map((s: any) => { const f = s.report.fluency; return { 姓名: who(s), 联系方式: s.participant?.contact || '', 总分: f.overall, 档位: f.tier, ...Object.fromEntries((f.dims || []).map((d: any) => [`${d.num} ${d.name}`, d.score])), 计分项数: Object.values(f.items || {}).filter((x: any) => x.score != null).length, 风险提示: (f.compliance?.risks || []).map((r: any) => r.label).join('；'), 交叉校验: (f.questionnaire?.flags || []).join('；'), 提交时间: s.submitted_at, 评分版本: f.version }; });
+    const items = rows.flatMap((s: any) => Object.values(s.report.fluency.items || {}).map((x: any) => ({ 姓名: who(s), 编号: x.bid, 指标: x.cn, 维度: x.dim, 分层: ({ unconditional: '无条件', conditional: '条件', questionnaire: '题测' } as any)[x.obs] || x.obs, 档位: x.level ? `L${x.level}` : '', 分: x.score, 命中次数: x.hits, 状态: x.excluded ? `本场不评：${x.excluded}` : x.score == null ? x.na : '', 一句评语: x.comment || x.how, 计入证据: (x.evidence || []).filter((e: any) => e.counts).map((e: any) => `${e.i >= 0 ? `#${e.i + 1}` : e.source === 'self' ? '两问' : '平台'} L${e.level}「${e.quote}」${e.why}`).join(' | '), 完整依据: x.basis })));
+    const comp = rows.flatMap((s: any) => [...(s.report.fluency.compliance?.risks || []).map((r: any) => ({ 姓名: who(s), 类别: '风险', 项: r.label, 位置: r.where, 原文: r.quote })), ...(s.report.fluency.compliance?.positives || []).map((r: any) => ({ 姓名: who(s), 类别: '正面', 项: r.label, 位置: r.where, 原文: r.quote }))]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sum), '总表');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(items), '分项得分与理由');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(comp.length ? comp : [{ 说明: '没有扫到风险或正面证据' }]), '伦理与合规');
+    XLSX.writeFile(wb, `AI驾驭量表评分-${(T.task?.title || '真活').slice(0, 20)}.xlsx`);
+  };
   return (
     <>
       <Tabs activeKey={tab} onChange={setTab} items={[
@@ -221,6 +236,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
             <Button size="small" type="primary" disabled={picked.length < 2} onClick={() => setCmpOpen(true)}>对比所选（{picked.length}）</Button>
             {!!needAi && ownerKey && <Button size="small" loading={!!aiBusy} onClick={backfillAi}>{aiBusy || (fl ? `按 AI 驾驭量表补算（${needAi} 份）` : `补算 AI 使用分（${needAi} 份）`)}</Button>}
             <Button size="small" disabled={!graded.length} onClick={exportCsv}>导出候选名单</Button>
+            {fl && <Button size="small" disabled={!graded.length} onClick={exportFluency}>导出 AI 驾驭评分表</Button>}
           </div>
           <Table size="small" rowKey="id" pagination={false} dataSource={ordered}
             rowSelection={{ selectedRowKeys: picked, onChange: k => setPicked((k as string[]).slice(0, 4)), getCheckboxProps: (s: any) => ({ disabled: !s.report?.result }) }} columns={[
