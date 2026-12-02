@@ -245,6 +245,10 @@ export default function CompanyReportPage() {
         </>)}
         {!isVC && (<>
         <Sec no="02" id="s2" title="上市与市值" lead={hasDeep ? '交易所披露、招股说明书与行情站点；市值与股价为检索时点数据，会变动。' : undefined}>
+          {(listing.listing_progress || []).length > 0 && <>
+            <h4 style={{ margin: '4px 0 8px', fontSize: 14 }}>上市进程{listing.stage ? <small style={{ marginLeft: 8, fontWeight: 400, color: '#8a6a2a' }}>{listing.stage}</small> : null}</h4>
+            <Table head={['日期', '进度', '发布机构', '说明', '来源']} rows={(listing.listing_progress || []).map((p: any) => [p.date || '', <b key="s">{p.step || ''}</b>, p.authority || '', p.detail || '', <Src key="u" u={typeof p.source === 'string' ? p.source : srcOf(p)} />])} />
+          </>}
           <Table head={['交易所', '代码', '上市日', '发行价', '募资', '板块', '来源']} rows={(listing.listings || []).map((l: any) => [l.exchange, <b key="t">{l.ticker}</b>, l.listed_date, `${fmt(v(l.ipo_price))} ${l.ipo_price?.currency || ''}`, `${fmt(v(l.ipo_raised))} ${l.ipo_raised?.currency || ''}`, l.board || '', <Src key="s" u={srcOf(l.ipo_price) || srcOf(l.ipo_raised)} />])} />
           <div className="dr-kpis">
             <div><i>市值</i><b>{fmt(v(listing.market_cap))} <small>{listing.market_cap?.currency || ''}</small></b><s>{listing.market_cap?.as_of || ''}</s><Src u={srcOf(listing.market_cap)} /></div>

@@ -3,7 +3,7 @@
  * 从 agents/company-deep-research.ts 拆出来：企业详情页（浏览器端）要用专题名，不能把记账 / 联网检索那一串服务端模块打进浏览器包（Vercel 构建报 node:async_hooks）。
  */
 export const DEEP_TOPICS: { key: string; label: string; desc: string }[] = [
-  { key: 'listing', label: '上市与市值', desc: '交易所 / 代码 / 上市日 / 发行价 / 募资、市值、股价、总股本、控股股东' },
+  { key: 'listing', label: '上市与市值', desc: '交易所 / 代码 / 上市日 / 发行价 / 募资、市值、股价、总股本、控股股东；没上市的查上市进程（证监会备案、辅导备案、交易所受理问询、港交所递表）' },
   { key: 'financials', label: '财务', desc: '近三年 + 最新中期：收入、产品销售、净利润、研发、现金、毛利率、员工' },
   { key: 'shareholding', label: '股权结构', desc: '创始人 / 管理层 / 机构 / 创始人家族持股，实际控制人' },
   { key: 'pipeline', label: '产品与管线', desc: '已获批产品 + 每条管线的靶点、适应症、阶段、地区、合作方、里程碑' },
