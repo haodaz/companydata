@@ -4,7 +4,7 @@ import { fixWork, getSuite, makeWork, markFixed, openCourse, planWork, reviewSui
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
+export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
 
 /**
  * 一个 JD 生成整套（只给管理员，花钱）：页面按步骤调这里，空间 / 章节 / 教案走各自已有的接口。

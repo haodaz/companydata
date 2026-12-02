@@ -3,6 +3,8 @@ import { supabaseAdmin as db } from '@/lib/supabase';
 import { getSessionUser } from '@/lib/session';
 import { canEditWorkTask } from '@/lib/work/access';
 
+export const maxDuration = 800;   // 12-01：改成发布时在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
+
 export const runtime = 'nodejs';
 
 const canEdit = canEditWorkTask;

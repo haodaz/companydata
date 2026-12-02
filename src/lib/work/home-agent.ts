@@ -172,6 +172,7 @@ async function run(name: string, input: any, user: User, progress?: (p: { part: 
       const t = await loadMine(user, String(input.task_id));
       const st = input.status === 'archived' || input.status === 'deleted' ? input.status : 'published';
       await db.from('work_tasks').update({ status: st, updated_at: new Date().toISOString() }).eq('id', t.id);
+      if (st === 'published' && !t.baseline?.result) { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }   // 发布时没 AI 基准分就在后台补（12-01：工作台这条路以前漏了）
       return { result: { status: st }, ui: taskUi({ ...t, status: st }), label: st === 'deleted' ? `「${t.task?.title}」已删除` : st === 'archived' ? `「${t.task?.title}」已下架` : `「${t.task?.title}」已发布` };
     }
     case 'search_library': {

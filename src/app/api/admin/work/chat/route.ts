@@ -6,7 +6,7 @@ import { workChatKit } from '@/lib/work/chat-agent';
 import { isKnownModel } from '@/lib/model-options';
 
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
 
 /** 聊着出题：{ thread_id?, text, model? } → NDJSON 流（thread / text / tool_start / tool_end / ask / error / done）。历史存 work_threads（只看自己的）。 */
 export async function POST(req: NextRequest) {

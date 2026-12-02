@@ -7,7 +7,7 @@ import { loadMine } from '@/lib/work/chat-agent';
 import { isKnownModel } from '@/lib/model-options';
 
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
 
 /**
  * 真活工作台 /work/ws（2026-11-05）：POST 和助理对话（同 /api/admin/work/chat 的 NDJSON 流，多了 focus = 右边开着的题 / 报告）；

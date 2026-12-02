@@ -222,7 +222,8 @@ async function run(name: string, input: any, user: { email: string; role: string
       const { error } = await db.from('work_tasks').update({ problem: next.problem, task: { ...next.task, env: next.env, revisions }, materials: next.materials, rubric: next.rubric, baseline: null, updated_at: new Date().toISOString() }).eq('id', t.id);
       if (error) throw new Error(error.message);
       refreshSignals(t.id);
-      return { result: { changelog, baseline_cleared: true }, ui: ui(t), label: '按意见改了' };
+      if (t.status === 'published') { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }   // 已发布的改完在后台重跑基准分（12-01）
+      return { result: { changelog, baseline_cleared: true, baseline_rerun: t.status === 'published' }, ui: ui(t), label: '按意见改了' };
     }
     case 'update_task_settings': {
       const t = await loadMine(user, String(input.task_id));

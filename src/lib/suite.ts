@@ -128,6 +128,7 @@ export async function fixWork(spaceId: string, taskId: string, fix: string) {
   const { error } = await db.from('work_tasks').update({ problem: next.problem, task: { ...next.task, env: next.env, revisions }, materials: next.materials, rubric: next.rubric, baseline: null, updated_at: new Date().toISOString() }).eq('id', taskId);
   if (error) throw new Error(error.message);
   await patchSuite(spaceId, s => ({ ...s, fixed: [...s.fixed, { target: 'work', id: taskId, fix, at: new Date().toISOString() }] }));
+  if (t.status === 'published') { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(taskId); }   // 已发布的改完在后台重跑基准分（12-01）
   return { changelog };
 }
 export const markFixed = (spaceId: string, target: string, id: string, fix: string) =>

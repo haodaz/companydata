@@ -125,6 +125,7 @@ ${inside ? `\n${inside}\n（企业自己说的眼下重点要优先考虑，至�
       const row = { share_token, owner_key, owner: { name: ctx.email, contact: ctx.email }, status: 'published', company_id: wctx.company?.id ?? null, company_name: wctx.company?.name || org.name, role, context: wctx, problem: task.problem, task: { ...task.task, env: task.env }, materials: task.materials, rubric: task.rubric, model, created_by: ctx.email, org_id: org.id, ...(ctx.projectId ? { project_id: ctx.projectId } : {}) };
       const { data, error } = await db.from('work_tasks').insert(row).select('id').single();
       if (error) throw new Error(error.message);
+      { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(data.id); }   // 直接发布的，后台补 AI 基准分（12-01）
       return { label: `出好了真活「${task.task.title}」`, ui: { kind: 'work', id: data.id, token: share_token, owner_key, title: task.task.title, role },
         result: { task_id: data.id, title: task.task.title, env: task.env.type, time_minutes: task.task.time_minutes, deliverables: task.task.deliverables.map(d => d.title), materials: task.materials.map(m => m.title), rubric: task.rubric.map(r => `${r.title}（${r.weight}）`), share_link: `/work/${share_token}`, next: '建议接着 run_baseline，再问用户要不要把参与链接发给候选人' } };
     }

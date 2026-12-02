@@ -7,7 +7,7 @@ import { isKnownModel } from '@/lib/model-options';
 import { ownProject } from '@/lib/ws/projects';
 
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
 
 /**
  * 总控对话：{ thread_id?, text, model? } → NDJSON 流（一行一个事件：thread / text / tool_start / tool_end / ask / error / done）。

@@ -12,7 +12,7 @@ import { reviewGeneric } from '@/lib/work/compare';
 import { analyzeAiUse, ensureAiPolicy, fluencyOf } from '@/lib/work/grader';
 
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
 
 async function auth(token: string, req: NextRequest) {
   const k = req.nextUrl.searchParams.get('k') || '';
@@ -193,6 +193,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       const { error } = await db.from('work_tasks').update({ problem: next.problem, task: { ...next.task, env: next.env, revisions }, materials: next.materials, rubric: next.rubric, baseline: null, updated_at: new Date().toISOString() }).eq('id', t.id);
       if (error) throw new Error(error.message);
       refreshSignals(t.id);
+      // 改了任务，旧的 AI 基准分作废；已发布的在后台重跑（12-01：以前清了就再没人跑，15 道已发布只有 5 道有分）
+      if (t.status === 'published') { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }
       return NextResponse.json({ ok: true, changelog });
     } catch (e: any) { return NextResponse.json({ ok: false, error: String(e?.message || e) }, { status: 500 }); }
   }
