@@ -45,7 +45,7 @@ ${opts.rules?.length ? `## 你总结过的工作规则（照着做）\n${opts.ru
 ${task.task.brief}
 ## 交付物
 ${(task.task.deliverables || []).map(d => `- ${d.id} ${d.title}（${d.format}）`).join('\n')}
-${(task.task.rules || []).length ? `## 规则\n${(task.task.rules || []).map(r => `- ${r}`).join('\n')}\n` : ''}## 材料
+${(task.task.deliverables || []).length > 1 ? `${en ? 'Write every deliverable above, one section each, headed like "## d1 Title"; none may be skipped. If a deliverable is code / a repository / a file, write its full content directly (code in ``` blocks, with a short README).' : '上面每一份交付物都要交，一份一节，用「## d1 标题」开头，一份都不能漏；要交代码 / 代码仓库 / 文件的，直接把完整内容写出来（代码用 ``` 包起来，附简短 README）。'}\n` : ''}${(task.task.rules || []).length ? `## 规则\n${(task.task.rules || []).map(r => `- ${r}`).join('\n')}\n` : ''}## 材料
 ${(task.materials || []).map(m => `### ${m.id} ${m.title}\n${m.content}`).join('\n\n')}${stagesNote(task)}`;
 }
 
