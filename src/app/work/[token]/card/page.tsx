@@ -23,7 +23,7 @@ export default function CardPage() {
   const sid = useSearchParams().get('s') || '';
   const [d, setD] = useState<{ task: any; s: any } | null>(null);
   const [err, setErr] = useState('');
-  const scale = useWorkScale();
+  const scale = useWorkScale(d?.s?.report?.scale ?? d?.task?.task?.scale);
   useEffect(() => {
     (async () => {
       try {

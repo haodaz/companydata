@@ -465,7 +465,7 @@ function Workspace({ token, sid, task, env, mode, narrow, grading, error, onSubm
   const [nextStep, setNextStep] = useState('');
   // 交卷前的「AI 参与说明」（11-11 借潜历 v3 的 S1）：用过 AI（站内问过或用自己软件做）、交付物里又没写 AI 参与了什么，才问这一句；写了会和记录比对
   const [refl, setRefl] = useState<AiReflect>({});   // 交付后两问（只在 AI 驾驭量表下问，lib/work/reflect）
-  const askReflect = useWorkScale() === 'fluency';
+  const askReflect = useWorkScale((task.task as any)?.scale) === 'fluency';
   const [disc, setDisc] = useState<string | null>(null);   // 最后一问（选填）：如果再给一天，先改哪里；占作答时间，交卷时存成 next_step 事件
   const dark = false;   // 代码台也用浅色（2026-10-25）：整页一个色调，别忽然深一块
   const [localErr, setLocalErr] = useState('');

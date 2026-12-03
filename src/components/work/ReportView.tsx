@@ -27,7 +27,7 @@ export function ReportView({ report, participant, deliverable, events, aiChat, m
   /** 作答 id：AI 驾驭量表要拿同一道任务的平均 / 最高分 */
   sid?: string;
 }) {
-  const [tab, setTab] = useState<Tab>(defaultTab); const L = useL(); const scale = useWorkScale();
+  const [tab, setTab] = useState<Tab>(defaultTab); const L = useL(); const scale = useWorkScale(report?.scale);
   if (!report) return null;
   if (report.auditing) return <WorkReport report={report} participant={participant} />;   // 还在审：显示审计进度
   if (!scale) return null;

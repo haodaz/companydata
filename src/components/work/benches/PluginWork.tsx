@@ -23,7 +23,7 @@ export function PluginWork({ code, task, onSubmitted }: { code: string; task: { 
   const [open, setOpen] = useState<string | null>(null);
   // 最后一问（选填）：如果再给一天，先改哪里；和交付说明一样边写边存
   const [nextStep, setNextStep] = useState<string | null>(null);
-  const [refl, setRefl] = useState<AiReflect>({}); const reflTimer = useRef<any>(null); const reflEditing = useRef(false); const askReflect = useWorkScale() === 'fluency';   // 交付后两问（只在 AI 驾驭量表下问）
+  const [refl, setRefl] = useState<AiReflect>({}); const reflTimer = useRef<any>(null); const reflEditing = useRef(false); const askReflect = useWorkScale((task as any)?.task?.scale) === 'fluency';   // 交付后两问（只在 AI 驾驭量表下问）
   const [disc, setDisc] = useState<string | null>(null); const [discSaved, setDiscSaved] = useState(''); const discEditing = useRef(false); const discTimer = useRef<any>(null);
   const [nextSaved, setNextSaved] = useState('');
   const nextTimer = useRef<any>(null);

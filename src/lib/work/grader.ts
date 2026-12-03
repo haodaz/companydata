@@ -347,13 +347,15 @@ export function nextStepOf(events: WorkEvent[]): string {
 /** 整份报告：结果 + 过程 + AI 使用能力 + 和 AI 基线逐条比 */
 export async function buildReport(task: WorkTask, baseline: { result?: ResultReport } | null, deliverable: string, events: WorkEvent[], aiChat: { t: number; q: string; a: string }[], institution?: string, audit?: any[], policy?: AiPolicy | null, sid?: string) {
   // 平台选了潜历的「AI 驾驭能力」量表（11-16）才多算这一项；底座三层照常算
-  const scale = await getWorkScale().catch(() => 'full' as const);
+  // 任务自己选了评分方式就用它，没选跟平台默认（12-02）；用的是哪种记在报告上
+  const own = (task.task as any)?.scale;
+  const scale = own === 'full' || own === 'ai_use' || own === 'fluency' ? own : await getWorkScale().catch(() => 'full' as const);
   const [result, process, ai_use, fluency] = await Promise.all([gradeResult(task, deliverable, { institution, who: '候选人' }), analyzeProcess(task, events, aiChat, deliverable, { institution, audit }),
     analyzeAiUse(task, events, aiChat, deliverable, { institution, policy }).catch(e => { console.warn('[work-grade] AI 使用能力没评出来', String(e?.message).slice(0, 120)); return null; }),
     scale === 'fluency' ? fluencyOf(task, events, aiChat, deliverable, institution, sid).catch(e => { console.warn('[work-grade] AI 驾驭量表没评出来', String(e?.message).slice(0, 120)); return null; }) : Promise.resolve(undefined)]);
   const b = baseline?.result;
   const compare = b ? { baseline_total: b.total, delta: result.total - b.total, items: result.items.map(i => ({ id: i.id, title: i.title, mine: i.score, baseline: b.items.find(x => x.id === i.id)?.score ?? null })) } : null;
-  return { result, process, ai_use, ...(fluency !== undefined ? { fluency } : {}), compare, next_step: nextStepOf(events) || undefined, generated_at: new Date().toISOString() };
+  return { scale, result, process, ai_use, ...(fluency !== undefined ? { fluency } : {}), compare, next_step: nextStepOf(events) || undefined, generated_at: new Date().toISOString() };
 }
 
 /** 潜历「AI 驾驭能力」量表（lib/work/fluency）：只看和站内 AI 助手的对话 + 交付物 + AI 参与说明 */

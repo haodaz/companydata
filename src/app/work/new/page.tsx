@@ -4,6 +4,7 @@
  * 出一道真活 /work/new（要登录；用户 10-18：不用抽屉，单独一页）。
  * 企业 / 岗位边输边搜（库里有就选中，没有就当新的）→ 选模型（默认千问，国内用户顺手；可切 Claude / GPT）→ 选操作台（按岗位自动 / 四种站内台 / 候选人自己录制电脑操作）→ 出题 → 跑基线 → 进这道真活的空间。
  */
+import { ScalePicker } from '@/components/work/ScalePicker';
 import { NewModeSwitch, WorkTopBar } from '@/components/work/WorkTopBar';
 import React, { useEffect, useState } from 'react';
 
@@ -67,6 +68,7 @@ function Inner() {
   // 出法（11-10 潜历：拆得太细像教学）：默认按字面出、不替候选人拆步骤；交了自己的参考资料时默认照它分步
   // 题目语言（11-10）：英文 = 题面和候选人的作答界面都是英文
   const [lang, setLang] = useState<'zh' | 'en'>('zh');
+  const [scale, setScale] = useState<string>('platform');   // 评分方式（12-02：出任务的人自己选，不选跟平台默认）
   const [deep, setDeep] = useState(false); const [steps, setSteps] = useState<boolean | null>(null); const [rich, setRich] = useState(false);
   const [busy, setBusy] = useState('');
   // 出题等待的进度：gen 出题中 → base AI 基线中 → done 好了（GenProgress 一行一行列出平方在做什么）
@@ -76,7 +78,7 @@ function Inner() {
     if (way === 'verbatim' ? verbatim.trim().length < 60 : (!f.company.trim() || !f.role.trim())) return message.warning(way === 'verbatim' ? '把整道题贴进来（60 字以上）' : '企业和要找的人都要填');
     setBusy(way === 'verbatim' ? '原题不改，正在整理成交付物和评分点……约 1 分钟' : '在拼这家企业的材料、出任务、做材料包、定标准……约 2 分钟，别关页面'); setPhase('gen');
     try {
-      const r = await fetch('/api/admin/work/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, deep, steps: steps ?? !!ref, hints: rich ? 'rich' : 'lean', time_minutes: mins || undefined, auto_submit: autoSubmit, company: f.company, company_id: picked?.id, intro: picked ? undefined : f.intro.trim() || undefined, role: f.role, env: f.env || undefined, focus: f.focus || undefined, model: f.model, ...(lib ? { showcase_id: lib.id, showcase_use: use } : {}), sample_id: ref?.id, sample_mode: 'reskin', attachments: atts, verbatim: way === 'verbatim' ? verbatim.trim() : undefined }) });
+      const r = await fetch('/api/admin/work/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scale, lang, deep, steps: steps ?? !!ref, hints: rich ? 'rich' : 'lean', time_minutes: mins || undefined, auto_submit: autoSubmit, company: f.company, company_id: picked?.id, intro: picked ? undefined : f.intro.trim() || undefined, role: f.role, env: f.env || undefined, focus: f.focus || undefined, model: f.model, ...(lib ? { showcase_id: lib.id, showcase_use: use } : {}), sample_id: ref?.id, sample_mode: 'reskin', attachments: atts, verbatim: way === 'verbatim' ? verbatim.trim() : undefined }) });
       if (r.status === 401) { location.href = `/work/login?next=${encodeURIComponent('/work/new')}`; return; }
       const j = await r.json();
       if (!j.ok) throw new Error(j.error);
@@ -95,6 +97,11 @@ function Inner() {
       <Select size="large" value={lang} onChange={setLang} style={{ width: 150 }} options={[{ value: 'zh', label: '任务用中文' }, { value: 'en', label: 'English 英文题' }]} />
       <InputNumber size="large" min={15} max={240} step={5} value={mins} onChange={v => setMins(v == null ? null : Number(v))} placeholder="默认 60" suffix="分钟" style={{ width: 170 }} />
       <span style={{ fontSize: 13.5, color: '#555' }}><Switch size="small" checked={autoSubmit} onChange={setAutoSubmit} style={{ marginRight: 8 }} />{autoSubmit ? '到点自动提交' : '不卡时间，超时可以继续'}</span>
+    </div>
+    <div style={{ marginTop: 16 }}>
+      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>怎么评？</div>
+      <div style={{ fontSize: 12.5, color: '#888', marginBottom: 8 }}>决定候选人的报告和排名看哪部分。出好后在任务设置里也能改。</div>
+      <ScalePicker value={scale} onChange={setScale} />
     </div>
   </Sec>;
 

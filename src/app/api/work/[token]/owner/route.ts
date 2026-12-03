@@ -56,6 +56,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
     if (!r.ok) return NextResponse.json(r, { status: 400 });
     return NextResponse.json(r);
   }
+  // 评分方式（12-02：出任务的人可以给这个任务单独选；'platform' = 跟平台默认）
+  if (typeof body.scale === 'string' && ['platform', 'full', 'ai_use', 'fluency'].includes(body.scale)) {
+    const { data: t2 } = await db.from('work_tasks').select('task').eq('id', t.id).single();
+    const task: any = { ...((t2 as any)?.task || t.task) };
+    if (body.scale === 'platform') delete task.scale; else task.scale = body.scale;
+    const { error } = await db.from('work_tasks').update({ task, updated_at: new Date().toISOString() }).eq('id', t.id);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, task });
+  }
   // 时间方式和开放规则（11-24，都可选、不收束）：time_mode limit | suggest | none；open_until ISO 或 null；resubmit 次数；show_rank / public_board 开关
   if (isTimeMode(body.time_mode) || 'open_until' in body || body.resubmit != null || typeof body.show_rank === 'boolean' || typeof body.public_board === 'boolean') {
     let task: any = isTimeMode(body.time_mode) ? withTimeMode(t.task, body.time_mode) : { ...t.task };

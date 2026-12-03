@@ -29,13 +29,15 @@ const OPEN_PROPS = {
   resubmit: { type: 'number', description: '候选人自己可以重新打开、改了再提交几次（0 = 不允许）；每次重新评估要花钱，用户说了才传' },
   show_rank: { type: 'boolean', description: '候选人在报告里看得到自己同题第几 / 共几人' },
   public_board: { type: 'boolean', description: '公开排行榜（/work/<链接>/board，只显示名次和打码的名字）' },
+  scale: { type: 'string', enum: ['platform', 'full', 'ai_use', 'fluency'], description: '这个任务用哪种评分方式（12-02）：platform 跟平台默认；full 全看（回答质量 + 作答过程 + AI 使用）；ai_use 只看 AI 使用（怎么问、怎么核、怎么取舍）；fluency AI 驾驭量表（潜历 7 维 21 项）。用户在确认卡上选了才传' },
 } as const;
-export function withOpenRules(task: any, b: { time_mode?: any; open_until?: any; resubmit?: any; show_rank?: any; public_board?: any }) {
+export function withOpenRules(task: any, b: { time_mode?: any; open_until?: any; resubmit?: any; show_rank?: any; public_board?: any; scale?: any }) {
   let t = isTimeMode(b.time_mode) ? withTimeMode(task, b.time_mode) : { ...task };
   if (b.open_until !== undefined) { const u = b.open_until ? Date.parse(String(b.open_until)) : NaN; if (Number.isFinite(u)) t.open_until = new Date(u).toISOString(); else delete t.open_until; }
   if (b.resubmit != null) { const n = Math.max(0, Math.min(50, Math.round(Number(b.resubmit) || 0))); if (n) t.resubmit = n; else delete t.resubmit; }
   if (typeof b.show_rank === 'boolean') { if (b.show_rank) t.show_rank = true; else delete t.show_rank; }
   if (typeof b.public_board === 'boolean') { if (b.public_board) t.public_board = true; else delete t.public_board; }
+  if (b.scale === 'platform') delete t.scale; else if (b.scale === 'full' || b.scale === 'ai_use' || b.scale === 'fluency') t.scale = b.scale;
   return t;
 }
 export const WORK_CHAT_TOOLS: Anthropic.Tool[] = [
@@ -57,6 +59,7 @@ export const WORK_CHAT_TOOLS: Anthropic.Tool[] = [
       focus: { type: 'string', description: '考什么' }, time_minutes: { type: 'number', description: '限时（分钟，15–240）' }, auto_submit: { type: 'boolean', description: `到点自动提交（false = 时长只作建议，超时可以继续做、用时照实记）。平台默认 ${DEFAULT_AUTO_SUBMIT ? '开' : '关'}；用户没提就不传` },
       experience: { type: 'string', description: '给几年经验的人，如「应届」「3–5 年」' }, materials: { type: 'string', description: '素材用哪些；没有写「按企业材料」' },
       lang: { type: 'string', enum: ['zh', 'en'] }, deep: { type: 'boolean', description: '往深里延伸' }, steps: { type: 'boolean', description: '分步带着做' },
+      scale: { type: 'string', enum: ['platform', 'full', 'ai_use', 'fluency'], description: '评分方式：用户选了就填；没选填 platform（跟平台默认）' },
       deliverables: { type: 'array', items: { type: 'string' }, description: '交付几样、各是什么，一样一条' }, criteria: { type: 'array', items: { type: 'string' }, description: '评分主要看：3–5 个短语' },
     } } }, required: ['question'] } },
 ];
@@ -74,9 +77,9 @@ export function minutesFromText(x: string) {
   return /半小时/.test(x) ? 30 : 0;
 }
 /** 出任务时可以关掉到点自动交卷（2026-11-09） */
-const withDelivery = (row: any, body: { auto_submit?: boolean; time_mode?: any; open_until?: any; resubmit?: any; show_rank?: any; public_board?: any }) => ({ ...row, task: withOpenRules(withAutoSubmit(row.task, body.auto_submit ?? DEFAULT_AUTO_SUBMIT), body) });
+const withDelivery = (row: any, body: { auto_submit?: boolean; time_mode?: any; open_until?: any; resubmit?: any; show_rank?: any; public_board?: any; scale?: any }) => ({ ...row, task: withOpenRules(withAutoSubmit(row.task, body.auto_submit ?? DEFAULT_AUTO_SUBMIT), body) });
 
-export async function createWorkTask(user: { email: string; role: string }, body: { /** 分段回传（11-15）：出任务时写完一块交一块 */ onPart?: (key: string, value: any) => void; /** 任务语言（11-10）：en = 候选人看到的任务书和作答界面都是英文 */ lang?: 'zh' | 'en'; /** 出任务风格（11-10）：deep 升维解读、steps 给候选人拆推进步骤；不传 = 都不（照出任务的人自己的参考资料出时默认分步） */ deep?: boolean; steps?: boolean; /** 材料给多少提示（11-13）：不传 = lean 只给事实 */ hints?: 'lean' | 'rich'; auto_submit?: boolean; time_mode?: string; open_until?: string; resubmit?: number; show_rank?: boolean; public_board?: boolean; time_minutes?: number; modules?: string[]; company: string; company_id?: number | string | null; intro?: string; role: string; env?: string; focus?: string; model?: string; sample_id?: string; sample_mode?: 'reskin' | 'inspire'; attachments?: Attachment[]; verbatim?: string; showcase_id?: string; showcase_use?: 'base' | 'ref' }) {
+export async function createWorkTask(user: { email: string; role: string }, body: { /** 分段回传（11-15）：出任务时写完一块交一块 */ onPart?: (key: string, value: any) => void; /** 任务语言（11-10）：en = 候选人看到的任务书和作答界面都是英文 */ lang?: 'zh' | 'en'; /** 出任务风格（11-10）：deep 升维解读、steps 给候选人拆推进步骤；不传 = 都不（照出任务的人自己的参考资料出时默认分步） */ deep?: boolean; steps?: boolean; /** 材料给多少提示（11-13）：不传 = lean 只给事实 */ hints?: 'lean' | 'rich'; auto_submit?: boolean; time_mode?: string; open_until?: string; resubmit?: number; show_rank?: boolean; public_board?: boolean; scale?: string; time_minutes?: number; modules?: string[]; company: string; company_id?: number | string | null; intro?: string; role: string; env?: string; focus?: string; model?: string; sample_id?: string; sample_mode?: 'reskin' | 'inspire'; attachments?: Attachment[]; verbatim?: string; showcase_id?: string; showcase_use?: 'base' | 'ref' }) {
   const company = String(body.company || '').trim(), role = String(body.role || '').trim();
   const atts: Attachment[] = await fillAttachText((body.attachments || []).filter(a => a && a.url && a.name).slice(0, 10).map(a => ({ url: String(a.url), name: String(a.name).slice(0, 80), mime: a.mime, size: a.size, text: a.text ? String(a.text).slice(0, 20000) : '', image: !!a.image })));
   // 原题直发：不改写题面，只整理结构；企业 / 岗位可不填
@@ -186,12 +189,12 @@ async function run(name: string, input: any, user: { email: string; role: string
     }
     case 'create_task': {
       const onPart = progress ? (k: string, v: any) => { if (PART_KEYS.includes(k)) { const data = partView(k, v); if (data) progress({ part: k, data }); } } : undefined;
-      const r = await createWorkTask(user, { onPart, company: String(input.company || ''), company_id: input.company_id ? Number(input.company_id) : null, intro: input.intro ? String(input.intro) : undefined, role: String(input.role || ''), env: input.env, time_minutes: input.time_minutes ? Number(input.time_minutes) : undefined, auto_submit: typeof input.auto_submit === 'boolean' ? input.auto_submit : undefined, time_mode: input.time_mode, open_until: input.open_until, resubmit: input.resubmit, show_rank: input.show_rank, public_board: input.public_board, lang: input.lang === 'en' ? 'en' : undefined, deep: input.deep === true ? true : undefined, hints: input.hints === 'rich' ? 'rich' : undefined, steps: typeof input.steps === 'boolean' ? input.steps : undefined, modules: Array.isArray(input.modules) ? input.modules.map(String) : undefined, focus: input.focus ? String(input.focus) : undefined, sample_id: input.reference_id ? String(input.reference_id) : undefined, sample_mode: 'reskin', attachments: Array.isArray(input.attachments) ? input.attachments : [], showcase_id: input.showcase_id ? String(input.showcase_id) : undefined, showcase_use: input.showcase_use === 'ref' ? 'ref' : 'base' });
+      const r = await createWorkTask(user, { onPart, company: String(input.company || ''), company_id: input.company_id ? Number(input.company_id) : null, intro: input.intro ? String(input.intro) : undefined, role: String(input.role || ''), env: input.env, time_minutes: input.time_minutes ? Number(input.time_minutes) : undefined, auto_submit: typeof input.auto_submit === 'boolean' ? input.auto_submit : undefined, time_mode: input.time_mode, open_until: input.open_until, resubmit: input.resubmit, show_rank: input.show_rank, public_board: input.public_board, scale: input.scale, lang: input.lang === 'en' ? 'en' : undefined, deep: input.deep === true ? true : undefined, hints: input.hints === 'rich' ? 'rich' : undefined, steps: typeof input.steps === 'boolean' ? input.steps : undefined, modules: Array.isArray(input.modules) ? input.modules.map(String) : undefined, focus: input.focus ? String(input.focus) : undefined, sample_id: input.reference_id ? String(input.reference_id) : undefined, sample_mode: 'reskin', attachments: Array.isArray(input.attachments) ? input.attachments : [], showcase_id: input.showcase_id ? String(input.showcase_id) : undefined, showcase_use: input.showcase_use === 'ref' ? 'ref' : 'base' });
       const t = await loadMine(user, r.id);
       return { result: { ...brief(t), share_link: `/work/${r.share_token}`, owner_link: `/work/${r.share_token}/owner?k=${r.owner_key}` }, ui: ui(t), label: `出好了（待发布）：${r.title}` };
     }
     case 'publish_verbatim': {
-      const r = await createWorkTask(user, { company: String(input.company || ''), role: String(input.role || ''), env: input.env, verbatim: String(input.text || ''), lang: input.lang === 'en' || (input.lang == null && /^[\x00-\x7F\s]{60,}$/.test(String(input.text || '').slice(0, 400))) ? 'en' : undefined, time_minutes: input.time_minutes ? Number(input.time_minutes) : undefined, auto_submit: typeof input.auto_submit === 'boolean' ? input.auto_submit : undefined, time_mode: input.time_mode, open_until: input.open_until, resubmit: input.resubmit, show_rank: input.show_rank, public_board: input.public_board, attachments: Array.isArray(input.attachments) ? input.attachments : [] });
+      const r = await createWorkTask(user, { company: String(input.company || ''), role: String(input.role || ''), env: input.env, verbatim: String(input.text || ''), lang: input.lang === 'en' || (input.lang == null && /^[\x00-\x7F\s]{60,}$/.test(String(input.text || '').slice(0, 400))) ? 'en' : undefined, time_minutes: input.time_minutes ? Number(input.time_minutes) : undefined, auto_submit: typeof input.auto_submit === 'boolean' ? input.auto_submit : undefined, time_mode: input.time_mode, open_until: input.open_until, resubmit: input.resubmit, show_rank: input.show_rank, public_board: input.public_board, scale: input.scale, attachments: Array.isArray(input.attachments) ? input.attachments : [] });
       const t = await loadMine(user, r.id);
       return { result: { ...brief(t), share_link: `/work/${r.share_token}`, owner_link: `/work/${r.share_token}/owner?k=${r.owner_key}` }, ui: ui(t), label: `整理好了（待发布）：${r.title}` };
     }
@@ -233,8 +236,9 @@ async function run(name: string, input: any, user: { email: string; role: string
         const r = withMinutes(patch.task || t.task, input.time_minutes);
         patch.task = r.task; done.push(`限时 ${r.old} → ${r.mins} 分钟`);
       }
-      if ([input.time_mode, input.open_until, input.resubmit, input.show_rank, input.public_board].some(v => v !== undefined && v !== null)) {
+      if ([input.time_mode, input.open_until, input.resubmit, input.show_rank, input.public_board, input.scale].some(v => v !== undefined && v !== null)) {
         patch.task = withOpenRules(patch.task || t.task, input);
+        if (input.scale) done.push(`评分方式改成「${({ platform: '跟平台默认', full: '全看', ai_use: '只看 AI 使用', fluency: 'AI 驾驭量表' } as any)[input.scale] || input.scale}」`);
         done.push([isTimeMode(input.time_mode) && ({ limit: '限时、到点提交', suggest: '只给建议时长、到点不收', none: '不限时' } as any)[input.time_mode], input.open_until !== undefined && (patch.task.open_until ? `开放到 ${new Date(patch.task.open_until).toLocaleString('zh-CN', { hour12: false })}` : '不设截止'), input.resubmit != null && (patch.task.resubmit ? `候选人可以自己再提交 ${patch.task.resubmit} 次` : '不允许自己再提交'), typeof input.show_rank === 'boolean' && (input.show_rank ? '候选人看得到名次' : '候选人看不到名次'), typeof input.public_board === 'boolean' && (input.public_board ? '开了公开排行榜' : '关了公开排行榜')].filter(Boolean).join('、'));
       }
       if (typeof input.auto_submit === 'boolean') { patch.task = withAutoSubmit(patch.task || t.task, input.auto_submit); done.push(input.auto_submit ? '到点自动提交' : '不卡时间，超时可以继续'); }
@@ -313,11 +317,12 @@ export function workChatSystemPrompt(user: string) {
 - 问一句有没有过往用过的题或内部考题可以参照：有就让他贴进来或上传，read_reference 读成结构；之后 create_task 传 reference_id，题会照它的路数（题型、推进、算法保留，故事换成这家企业、数字换掉）。没有就不传，平台自己有参照。
 - 参考题问完、复述题意之前，**一定要问一句任务怎么出**（他前面已经说过就不问），用 ask_user，问题写「这个任务怎么出？按字面出 = 只考你说的范围；往深里延伸 = 可以延伸到背后更大的问题。不拆步骤 = 任务书一次给全，候选人自己拆；分步带着做 = 一步一步给信息、每步一问」，选项固定四个：「按字面出、不拆步骤」「往深里延伸、不拆步骤」「按字面出、分步带着做」「往深里延伸、分步带着做」。选了延伸传 deep=true，选了分步传 steps=true，选了不拆步骤传 steps=false。
 - 出任务前用 ask_user 复述题意让他确认，一行写全：企业｜要找的人｜考什么｜${DEFAULT_AUTO_SUBMIT ? '限时 X 分钟（到点自动提交）' : '建议 X 分钟（到点不收，可以接着做）'}｜给几年经验的人｜素材用哪些（没有就写「按企业材料」）｜（英文题才写）语言：英文｜出法：他选的那一项（照实写）｜交付：几样、各是什么｜评分主要看：3–5 个短语（结果怎样算好 + 过程怎样算好，按你对这个岗位的理解先定），复述末尾加一句「你们有现成的考核标准，或者觉得怎样算做得好，直接告诉我，我照着定」，选项如「就这样出」「改一下」；**这一次 ask_user 同时填 spec**（任务规格卡：company、company_id、role、focus、time_minutes、auto_submit、experience、materials、lang、deep、steps、deliverables、criteria，和复述的那一行一致），界面会把它显示成能直接改的卡片。他给了标准就写进 create_task 的 focus（「出任务的人的考核标准：……」），评分照它定；他改哪项就照改，再复述一次（同样带 spec）。
-- 他在卡片上改过再确认，会发来「按这份规格出：{JSON}」：这就是确认，**不要再复述**，直接按卡片上的值 create_task——role、time_minutes、auto_submit、time_mode、lang、deep、steps 照填；focus 写成「考什么：…；面向：经验段；交付：…（一样一条）；出任务的人确认的评分要点：…」；company / company_id 用卡片上的，素材照之前说定的传 attachments。确认后 create_task 的 time_minutes 填限时，focus 里写明用时和经验段；确认了 create_task（告诉他要 2 分钟），出完接着 run_baseline（1 分钟），然后用三五句话说这个任务：要解决什么问题、要交什么、（分步的才说）几步推进、基线几分。**出好的题是待发布**：告诉他右边空间里可以「预览作答台」看候选人会看到什么、哪里不对说一句就改；他说「可以了 / 发布」再调 publish_task，参与链接才生效。
+- 他在卡片上改过再确认，会发来「按这份规格出：{JSON}」：这就是确认，**不要再复述**，直接按卡片上的值 create_task——role、time_minutes、auto_submit、time_mode、lang、deep、steps、scale 照填；focus 写成「考什么：…；面向：经验段；交付：…（一样一条）；出任务的人确认的评分要点：…」；company / company_id 用卡片上的，素材照之前说定的传 attachments。确认后 create_task 的 time_minutes 填限时，focus 里写明用时和经验段；确认了 create_task（告诉他要 2 分钟），出完接着 run_baseline（1 分钟），然后用三五句话说这个任务：要解决什么问题、要交什么、（分步的才说）几步推进、基线几分。**出好的题是待发布**：告诉他右边空间里可以「预览作答台」看候选人会看到什么、哪里不对说一句就改；他说「可以了 / 发布」再调 publish_task，参与链接才生效。
 - 发布后把参与链接给他，告诉他：这一条发给所有候选人就行，不用名单。候选人填姓名和手机或邮箱后，地址变成自己的作答链接；同一个手机或邮箱只能做一次，换设备再填一次就接着做。回收时任务空间里每人一行：个人链接和结果。**不要问链接怎么发，也不要问人数上限。**
 - 候选人时间不够、到点被收了，或者交了还想接着改：企业说可以，就用 update_task_settings 传 extend_who + extend_minutes（加时；已经提交的会重新打开接着做，这次的评估作废、再提交时重评——这一条先 ask_user 确认）。要从头再来一次就传 allow_retake（名字或手机邮箱），这个人再用同一条链接、同一个手机或邮箱进来就是新的一次，旧的作答和报告留着。
 - 任务出好、给他看的时候顺带一句：材料包只放了事实和数据，要候选人自己发现的问题没点破；预览时觉得提示太少或太多，直接说「材料多给点提示 / 再少给点」就改。（这件事因人而异，不在出任务前单独问。）
 - 他说哪里不对，revise_task 改；改完提醒基线要重跑，问要不要跑。
+- 评分方式（12-02）：复述题意的那一问里一并让他定，用 spec.scale 带上，复述行末尾写「评分方式：…」。四种，各一句话说清：①跟平台默认（不用管，平台现在用什么就用什么）；②全看：回答质量 + 作答过程 + AI 使用，排名看回答质量；③只看 AI 使用：怎么问 AI、怎么核、怎么取舍，回答质量不打分；④AI 驾驭量表（潜历 7 维 21 项）：按和 AI 的对话逐项取证，出总分、档位和 7 维画像，提交前候选人多答两道小题。他前面没提就按①写进卡片，让他在卡片上改；他说「看 AI 用得怎么样」「用潜历的量表」之类就直接选对应的。出好后想换，用 update_task_settings 传 scale。
 - 时间和开放规则都是可选项，用户说到才设、没说不问：「不限时 / 像 Kaggle 那样谁来做都行、做多久都行」→ time_mode=none；「只给个建议时长」→ suggest；「开放到月底」→ open_until；「允许改了再交 / 可以多次提交」→ resubmit（次数他没说就 3）；「让候选人看到自己排第几」→ show_rank；「公开排行榜」→ public_board。不限时的任务复述时写「不限时」，不写分钟数。
 - 只改标题、限时、开关到点提交、让某人重做、或要把图 / 文件补进材料包：用 update_task_settings（直接生效，基线不作废），别用 revise_task——revise_task 是让模型改写任务内容的。改完告诉他候选人那边已经看得到。
 - 他问「这条标准什么意思」「材料里有什么」，task_summary 看了再答。

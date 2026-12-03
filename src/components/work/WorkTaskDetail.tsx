@@ -40,7 +40,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
   // 一道任务发给一批人（2026-10-28）：交了卷的按分排名；勾 2–4 人并排对比；导出候选名单
   const [picked, setPicked] = useState<string[]>([]);
   const [cmpOpen, setCmpOpen] = useState(false);
-  const scale = useWorkScale(), ai = aiOnly(scale);   // 平台选了「AI 使用与交互」：按 AI 使用分排，没有这项分的排在后面、不算名次
+  const scale = useWorkScale(T?.task?.scale), ai = aiOnly(scale);   // 平台选了「AI 使用与交互」：按 AI 使用分排，没有这项分的排在后面、不算名次
   const graded = sessions.filter((s: any) => s.score != null && !s.participant?.preview).sort((a: any, b: any) => (mainScore(b, scale) ?? -1) - (mainScore(a, scale) ?? -1));
   const rankOf = new Map(graded.filter((s: any) => mainScore(s, scale) != null).map((s: any, i: number) => [s.id, i + 1]));
   const ordered = [...graded, ...sessions.filter((s: any) => !graded.includes(s))];
@@ -253,7 +253,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
         ]} /></> },
       ]} />
       <Drawer open={cmpOpen} onClose={() => setCmpOpen(false)} size={Math.min(1100, typeof window !== 'undefined' ? window.innerWidth - 40 : 1100)} title="并排对比">
-        {cmpOpen && <Compare rubric={T.rubric || []} people={picked.map(id => sessions.find((s: any) => s.id === id)).filter(Boolean)} baseline={T.baseline} rankOf={rankOf} />}
+        {cmpOpen && <Compare scale={T?.task?.scale} rubric={T.rubric || []} people={picked.map(id => sessions.find((s: any) => s.id === id)).filter(Boolean)} baseline={T.baseline} rankOf={rankOf} />}
       </Drawer>
       <Drawer open={!!report} onClose={() => setReport(null)} size={Math.min(900, typeof window !== 'undefined' ? window.innerWidth - 60 : 900)} title={report ? `${report.participant?.name} 的报告` : ''}>
         {/* 在这一批人里的位置（11-13 宇宁：想在报告里看到和竞争者比、和最好的比、和 AI 比；排名和并排对比在列表上，单份报告里也给一行） */}
@@ -319,8 +319,8 @@ function AiPolicyView({ task: T, shareLink, ownerKey }: { task: any; shareLink: 
 }
 
 /** 并排对比：逐条得分（每行最高分加粗）+ AI 基线 + 各人做得好的 / 差的 */
-function Compare({ rubric, people, baseline: base0, rankOf }: { rubric: any[]; people: any[]; baseline: any; rankOf: Map<string, number> }) {
-  const ai = aiOnly(useWorkScale()), baseline = ai ? null : base0;
+function Compare({ rubric, people, baseline: base0, rankOf, scale: own }: { rubric: any[]; people: any[]; baseline: any; rankOf: Map<string, number>; scale?: string }) {
+  const ai = aiOnly(useWorkScale(own)), baseline = ai ? null : base0;
   const sc = (p: any, id: string) => p.report?.result?.items?.find((x: any) => x.id === id)?.score;
   const base = (id: string) => baseline?.result?.items?.find((x: any) => x.id === id)?.score;
   const cell: React.CSSProperties = { padding: '8px 10px', borderTop: '1px solid #f0f0f5', textAlign: 'center', fontVariantNumeric: 'tabular-nums' };

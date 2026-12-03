@@ -16,7 +16,10 @@ const rows: any[] = [];
 for (let p = 0; ; p++) { const { data, error } = await db.from('work_sessions').select('id, task_id, participant, started_at, submitted_at, deliverable, events, ai_chat, report').not('submitted_at', 'is', null).order('submitted_at').range(p * 50, p * 50 + 49); if (error) throw error; rows.push(...(data || [])); if ((data || []).length < 50) break; }
 const tasks = new Map<string, any>(); const ids = [...new Set(rows.map(r => r.task_id))];
 for (let i = 0; i < ids.length; i += 40) { const { data } = await db.from('work_tasks').select('id, company_name, role, task, materials').in('id', ids.slice(i, i + 40)); for (const t of data || []) tasks.set(t.id, t); }
-const list = rows.filter(s => !s.participant?.preview && tasks.get(s.task_id)?.task && ((s.ai_chat || []).some((c: any) => !/^（插件读到的/.test(c.q || '')) || s.report?.fluency?.outside?.asks?.length) && !done.has(s.id));
+// --ids-from=<jsonl>：只跑这些场次（含预览作答，AI 工作台的模拟作答就是预览身份跑的）
+const idsFrom = process.argv.find(a => a.startsWith('--ids-from='))?.split('=')[1];
+const only = idsFrom ? new Set(readFileSync(idsFrom, 'utf8').trim().split('\n').map(l => JSON.parse(l).session_id)) : null;
+const list = rows.filter(s => (only ? only.has(s.id) : !s.participant?.preview) && tasks.get(s.task_id)?.task && ((s.ai_chat || []).some((c: any) => !/^（插件读到的/.test(c.q || '')) || s.report?.fluency?.outside?.asks?.length) && !done.has(s.id));
 console.log(`要跑 ${list.length} 场（已跑 ${done.size}）`);
 let i = 0;
 await Promise.all(Array.from({ length: PAR }, async () => { while (i < list.length) { const s = list[i++]; const t = tasks.get(s.task_id); const t0 = Date.now();

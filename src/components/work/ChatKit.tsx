@@ -4,6 +4,7 @@
  * 真活的对话部件（2026-11-05 从 /work/new/chat 抽出来）：输入框（拖文件 / 粘贴截图 / 📎）、历史还原、工具运行时的说明、整套样式。
  * 聊着出任务和真活工作台 /work/ws 共用。
  */
+import { ScalePicker, scaleName } from '@/components/work/ScalePicker';
 import { DEFAULT_AUTO_SUBMIT } from '@/lib/work/deadline';
 import React, { useRef, useState } from 'react';
 import { MODEL_OPTIONS } from '@/lib/model-options';
@@ -126,7 +127,7 @@ export function fromHistory(ms: any[]): Item[] {
 }
 
 /** 任务规格卡（11-15）：出题前复述的那一行，结构化成能直接改的卡片。字段和 ask_user.spec 一致 */
-export type Spec = { company?: string; company_id?: number; role?: string; focus?: string; time_minutes?: number; auto_submit?: boolean; /** 11-24：none = 不限时（像 Kaggle） */ time_mode?: 'limit' | 'suggest' | 'none'; experience?: string; materials?: string; lang?: 'zh' | 'en'; deep?: boolean; steps?: boolean; deliverables?: string[]; criteria?: string[] };
+export type Spec = { /** 12-02：评分方式（platform = 跟平台默认） */ scale?: string; company?: string; company_id?: number; role?: string; focus?: string; time_minutes?: number; auto_submit?: boolean; /** 11-24：none = 不限时（像 Kaggle） */ time_mode?: 'limit' | 'suggest' | 'none'; experience?: string; materials?: string; lang?: 'zh' | 'en'; deep?: boolean; steps?: boolean; deliverables?: string[]; criteria?: string[] };
 const lines = (v: any) => (Array.isArray(v) ? v.map(String) : []).join('\n');
 const toList = (v: string) => v.split('\n').map(x => x.replace(/^[-•·\d.、\s]+/, '').trim()).filter(Boolean);
 const SURE = /就这样|可以|确认|没问题/;
@@ -152,6 +153,7 @@ function SpecCard({ spec, answered, busy, options, send }: { spec: Spec; answere
       {row('交付（一样一行）', <textarea rows={Math.max(2, (v.deliverables || []).length)} value={lines(v.deliverables)} disabled={off} onChange={e => set('deliverables', toList(e.target.value))} />)}
       {row('评分主要看（一条一行）', <textarea rows={Math.max(3, (v.criteria || []).length)} value={lines(v.criteria)} disabled={off} onChange={e => set('criteria', toList(e.target.value))} />)}
       {v.materials && row('素材', <div className="wc-spec-ro">{v.materials}</div>)}
+      <div className="wc-spec-row" style={{ display: 'block' }}><span style={{ display: 'block', marginBottom: 6 }}>评分方式</span><ScalePicker value={v.scale} disabled={off} onChange={x => set('scale', x)} /></div>
       <div className="wc-spec-flags">
         <label><input type="checkbox" checked={!!v.deep} disabled={off} onChange={e => set('deep', e.target.checked)} />往深里延伸</label>
         <label><input type="checkbox" checked={!!v.steps} disabled={off} onChange={e => set('steps', e.target.checked)} />分步带着做</label>
@@ -172,7 +174,7 @@ function SpecCard({ spec, answered, busy, options, send }: { spec: Spec; answere
 /** 用户消息里的「按这份规格出：{JSON}」显示成一句人话（JSON 是发给助理看的） */
 export function userText(t: string): string {
   if (!t.startsWith('按这份规格出')) return t;
-  try { const j = JSON.parse(t.slice(t.indexOf('{'))); return `按改过的卡片出（限时 ${j.time_minutes} 分钟${j.deep ? '，往深里延伸' : ''}${j.steps ? '，分步带着做' : ''}${j.auto_submit === false ? '，不卡时间' : ''}${j.lang === 'en' ? '，英文题' : ''}）`; }
+  try { const j = JSON.parse(t.slice(t.indexOf('{'))); return `按改过的卡片出（限时 ${j.time_minutes} 分钟${j.deep ? '，往深里延伸' : ''}${j.steps ? '，分步带着做' : ''}${j.auto_submit === false ? '，不卡时间' : ''}${j.lang === 'en' ? '，英文题' : ''}${j.scale && j.scale !== 'platform' ? `，评分方式：${scaleName(j.scale)}` : ''}）`; }
   catch { return '按改过的卡片出'; }
 }
 

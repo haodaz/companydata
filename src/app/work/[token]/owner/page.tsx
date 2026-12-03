@@ -1,6 +1,7 @@
 'use client';
 
 /** 真活台 · 出题人管理页（凭 ?k=<owner_key>，不用登录）：看题、复制参与链接、发布 / 下架、重跑基线、看每个人的报告 */
+import { ScalePicker } from '@/components/work/ScalePicker';
 import { aiOnly, mainScore } from '@/lib/work/scale';
 import { useWorkScale } from '@/lib/work/scale-client';
 import { WorkTopBar } from '@/components/work/WorkTopBar';
@@ -26,7 +27,7 @@ function Inner() {
   const embed = sp.get('embed') === '1';   // 嵌在对话右边（聊着出任务 / 工作台）：外面已经有框，不再套顶栏
   const { message, modal } = App.useApp();
   const [d, setD] = useState<{ task: any; sessions: any[] } | null>(null);
-  const scale = useWorkScale();
+  const scale = useWorkScale(d?.task?.task?.scale);
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const [fb, setFb] = useState(''); const [revising, setRevising] = useState(false);
   // 第一次进空间的引导（按浏览器记；顶栏「?」可重看）
@@ -155,6 +156,7 @@ function QuickSettings({ T, token, k, onSaved }: { T: any; token: string; k: str
       <div style={row}><span style={lab} title="候选人提交后看到报告，可以自己重新打开、改了再提交；每次重新评估、重新排同题名次（每次评估都要花钱）">自己再提交</span><Space.Compact><InputNumber min={0} max={50} value={resub} onChange={v => setResub(Number(v) || 0)} suffix="次" style={{ width: 110 }} /><Button disabled={resub === (Number(T.task?.resubmit) || 0)} loading={busy === '再提交'} onClick={() => save({ resubmit: resub }, '再提交')}>保存</Button></Space.Compact><span /></div>
       <div style={{ ...row, paddingTop: 0 }}><span /><span style={{ fontSize: 12.5, color: '#888' }}>0 = 提交一次就结束（默认）</span></div>
       <div style={row}><span style={lab}>名次</span><span style={{ fontSize: 13, color: '#666', display: 'flex', flexWrap: 'wrap', gap: 14 }}><span><Switch size="small" checked={!!T.task?.show_rank} loading={busy === '名次'} onChange={v => save({ show_rank: v }, '名次')} style={{ marginRight: 6 }} />候选人看得到自己同题第几</span><span><Switch size="small" checked={!!T.task?.public_board} loading={busy === '排行榜'} onChange={v => save({ public_board: v }, '排行榜')} style={{ marginRight: 6 }} />公开排行榜{T.task?.public_board && <> · <a href={`/work/${token}/board`} target="_blank" rel="noreferrer">打开</a></>}</span></span></div>
+      <div style={{ ...row, alignItems: 'start' }}><span style={{ ...lab, paddingTop: 6 }} title="这个任务的报告和排名看哪部分；已经出的报告不受影响，要按新方式重算在作答名单上补算">评分方式</span><ScalePicker compact value={T.task?.scale} disabled={busy === '评分方式'} onChange={v => save({ scale: v }, '评分方式')} /></div>
       <div style={row}><span style={lab}>素材</span><span style={{ fontSize: 13 }}>{mats.length} 份{files ? `（上传的文件 ${files} 个）` : ''} · <a onClick={() => { window.dispatchEvent(new CustomEvent('work-tab', { detail: 'm' })); document.querySelector('[data-tour="detail"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>加删素材 →</a></span></div>
       <div style={row}><span style={lab}>删除</span><span style={{ fontSize: 13, color: '#888' }}><a style={{ color: '#c0392b' }} onClick={async () => { if (!confirm(`删除「${T.task?.title}」？\n从「我的真活」里拿掉，参与链接马上失效，候选人打不开。已有的作答和报告不会丢，要找回请联系我们。`)) return; const j = await (await fetch(`/api/work/${token}/owner?k=${encodeURIComponent(k)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'deleted' }) })).json(); if (!j.ok) return message.error(j.error || '没删掉'); message.success('删掉了'); setTimeout(() => { location.href = '/work/mine'; }, 700); }}>删除这个任务</a> · 只想暂停用上面的「下架」</span></div>
     </div>

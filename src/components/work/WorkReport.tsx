@@ -16,7 +16,7 @@ const col = (v: number) => (v >= 80 ? '#12a150' : v >= 60 ? '#b7791f' : '#c0392b
 /** section（11-05 报告分「交了什么 / 怎么做的 / 评得怎样」三栏）：grade 只出评分那几张、process 只出过程那几张；不传 = 整篇（老用法） */
 export function WorkReport({ report, participant, section = 'all', sid }: { report: any; participant?: { name?: string }; section?: 'all' | 'grade' | 'process'; sid?: string }) {
   const G = section !== 'process', Pr = section !== 'grade'; const L = useL(); const lang = useLang();
-  const scale = useWorkScale(), ai = aiOnly(scale);   // 平台选了「AI 使用与交互」或「AI 驾驭量表」：回答质量和过程评价不显示
+  const scale = useWorkScale(report?.scale), ai = aiOnly(scale);   // 平台选了「AI 使用与交互」或「AI 驾驭量表」：回答质量和过程评价不显示
   if (!report || (!scale && !report.auditing)) return null;
   if (report.auditing) return <div style={{ padding: '14px 18px', background: '#f3f2ff', borderRadius: 14, color: '#4c43c9', fontSize: 14 }}>{L(`AI 审计中：过程 ${report.total ?? ''} 段，已看 ${report.stage ?? ''} 段${report.audit?.length ? `，到 ${fmt(report.audit[report.audit.length - 1].to)} 为止的过程信号 ${report.audit[report.audit.length - 1].tentative}（暂定）` : ''}。候选人那边做完最后一步就出正式报告。`, `AI review in progress: ${report.stage} of ${report.total} process segments reviewed${report.audit?.length ? `; process signal up to ${fmt(report.audit[report.audit.length - 1].to)} is ${report.audit[report.audit.length - 1].tentative} (provisional)` : ''}. The final report is ready once the candidate's side finishes the last step.`)}</div>;
   const r = report.result, p = report.process, c = report.compare, u = report.ai_use;

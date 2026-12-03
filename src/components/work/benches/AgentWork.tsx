@@ -87,7 +87,7 @@ export function AgentWork({ token, sid, task, resume, limit, grading, error, onS
   const [runOut, setRunOut] = useState<Record<string, RunResult>>({});
   const [editMode, setEditMode] = useState<Record<string, boolean>>({});
   const [err, setErr] = useState(''); const [arm, setArm] = useState(false); const [disc, setDisc] = useState<string | null>(null);
-  const [refl, setRefl] = useState<AiReflect>({}); const askReflect = useWorkScale() === 'fluency';   // 交付后两问（只在 AI 驾驭量表下问）
+  const [refl, setRefl] = useState<AiReflect>({}); const askReflect = useWorkScale((task as any)?.task?.scale) === 'fluency';   // 交付后两问（只在 AI 驾驭量表下问）
   const [restored, setRestored] = useState(false);
   const t0 = useRef(Date.now() - (resume?.elapsed_s || 0) * 1000);
   const [now, setNow] = useState<number>(resume?.elapsed_s || 0);
