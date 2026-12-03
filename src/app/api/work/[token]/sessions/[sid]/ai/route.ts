@@ -30,8 +30,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const nowFiles = (Array.isArray(body.files) ? body.files : []).map((u: any) => aiFiles.get(String(u))).filter(Boolean).slice(0, 5);
   const oldUrls = [...new Set((s.ai_chat || []).flatMap((c: any) => (c.files || []).map((f: any) => f.url)))].filter(u => !nowFiles.some((f: any) => f.url === u));
   const oldFiles = oldUrls.map(u => aiFiles.get(u as string)).filter(Boolean).slice(-4);
-  const filesNote = nowFiles.length || oldFiles.length ? `## 他发给你的文件\n${[...nowFiles.map((f: any) => `### ${f.name}（这一问刚发的）\n${String(f.text || '（没读出内容，只有文件名）').slice(0, Math.floor(12000 / nowFiles.length || 1))}`), ...oldFiles.map((f: any) => `### ${f.name}（前面发过的）\n${String(f.text || '（没读出内容）').slice(0, 2500)}`)].join('\n\n')}\n` : '';
-  const history = (s.ai_chat || []).slice(-6).map((c: any) => `用户：${c.q}\n助手：${String(c.a).slice(0, 800)}`).join('\n\n');
+  // 这一问刚发的文件带全文（存储里取；最多约 6 万字，超了明说只给了前几行），前面发过的带文件信息 + 开头（12-03）
+  const { loadAiText, fileBlock } = await import('@/lib/work/ai-file');
+  const nowTexts = await Promise.all(nowFiles.map(async (f: any) => (f.text_path ? await loadAiText(f.text_path).catch(() => '') : '') || String(f.text || '')));
+  const budget = Math.floor(60000 / Math.max(1, nowFiles.length));
+  const filesNote = nowFiles.length || oldFiles.length ? `## 他发给你的文件\n${[...nowFiles.map((f: any, k: number) => fileBlock(f.name, f.meta || '', nowTexts[k], budget, '这一问刚发的')), ...oldFiles.map((f: any) => fileBlock(f.name, f.meta || '', String(f.text || ''), 2500, '前面发过的，这里只给开头；要细看请他再发一次'))].join('\n\n')}\n` : '';
+  // 上下文（12-03 宇宁：答非所问）：带最近 12 轮，回答留 2000 字（以前 6 轮 / 800 字，前面说过的事它记不住）
+  const history = (s.ai_chat || []).filter((c: any) => !/^（插件读到的/.test(c.q || '')).slice(-12).map((c: any) => `用户：${String(c.q).slice(0, 3000)}${c.files?.length ? `\n（这一问附了文件：${c.files.map((f: any) => f.name).join('、')}）` : ''}\n助手：${String(c.a).slice(0, 2000)}`).join('\n\n');
   // 英文题（11-10 实测：只在末尾提一句，模型还是用中文答）：开头就定死语言
   const prompt = `${t.task?.lang === 'en' ? 'IMPORTANT: The candidate works in English. Write your entire reply in English (keep company and product names as they are). Only reply in Chinese if the candidate writes in Chinese.\n\n' : ''}你是作答人手边的 AI 助手（像平时工作里用的那种），帮他完成一道真活。有问必答、直接给可用的内容；涉及材料里没有的数据要提醒「这是假设」。不要替他做判断取舍，把选项和依据摆出来。你看不到图片本身，只能读到下面写的文字（图片材料是 AI 看图写的说明）；问到说明里没有的画面细节，直说「我看不到这一处」，不要猜，更不要编公司、岗位、数字。
 ## 任务

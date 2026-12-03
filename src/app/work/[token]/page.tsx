@@ -210,6 +210,7 @@ export default function WorkPage() {
           <div style={{ fontSize: 26 }}>🎖️</div><div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{L('领取你的真活成绩单', 'Get your score card')}</div><div style={{ fontSize: 13, color: '#666' }}>{L('分数、等级和要点一页纸：链接可以发给下一家公司，也可以存成 PDF 放进简历和作品集，当你真干过这件活的证明', 'Your score, grade and key points on one page: send the link to your next employer, or save it as a PDF for your CV and portfolio as proof of work')}</div></div><span style={{ color: '#6055f5', fontWeight: 700 }}>{L('去看 →', 'View →')}</span>
         </a>}
         {report?.result && <div style={{ margin: '-6px 0 16px', fontSize: 13, color: '#777' }}>{L('想把整份作品带走？', 'Want to keep the whole piece of work? ')}<a href={`/work/${token}/archive?s=${sid}`} style={{ color: '#6055f5' }}>{L('保存我的作品（任务书 + 交付原文 + 附件，带核验码，可存 PDF）→', 'Save my work (task, submission and files, with a verification code, as PDF) →')}</a></div>}
+        <LateReflect token={token} sid={sid} report={report} onDone={setReport} />
         <SelfExtras token={token} sid={sid} lang={lang} />
         <ReportFull token={token} sid={sid} task={task} report={report} participant={participant} />
         <div style={{ marginTop: 16, fontSize: 13, color: '#888' }}>{L('这页的链接：', 'Link to this page: ')}<code>{typeof location !== 'undefined' ? `${location.origin}/work/${token}?s=${sid}` : ''}</code></div>
@@ -474,6 +475,9 @@ function Workspace({ token, sid, task, env, mode, narrow, grading, error, onSubm
   useEffect(() => { setErrGone(false); }, [error]);
   // 布局（2026-10-25，王刚：作答区别太固定，要像 AI workspace）：材料栏可收、材料面板高度可拖 / 占满 / 收成一条 / 关闭、AI 助手是可收的卡片
   const [leftOpen, setLeftOpen] = useState(!narrow);
+  // AI 窗口宽度（可拖，记在本机）
+  const [aiW, setAiW0] = useState<number>(() => { try { return Math.max(300, Number(localStorage.getItem('work-ai-w')) || 352); } catch { return 352; } });
+  const setAiW = (v: number | ((w: number) => number)) => setAiW0(w => { const n = typeof v === 'function' ? v(w) : v; try { localStorage.setItem('work-ai-w', String(n)); } catch {} return n; });
   // 第一次进来的引导（看过一次就不弹；顶栏「?」可重看）
   const [tour, setTour] = useState<number | null>(null);
   useEffect(() => { let seen = false; try { seen = localStorage.getItem('work-tour-done') === '1'; } catch {} if (!seen && !narrow) { const t = setTimeout(() => setTour(0), 600); return () => clearTimeout(t); } }, [narrow]);
@@ -581,6 +585,7 @@ function Workspace({ token, sid, task, env, mode, narrow, grading, error, onSubm
       {disc != null && !grading && <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(20,24,60,.35)', display: 'grid', placeItems: 'center', padding: 16 }}>
         <div style={{ width: 'min(560px, 100%)', maxHeight: 'calc(100vh - 32px)', overflow: 'auto', boxSizing: 'border-box', background: '#fff', borderRadius: 14, padding: '18px 20px', boxShadow: '0 20px 60px rgba(20,24,60,.25)' }}>
           <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>{askReflect ? L('提交前：AI 参与说明', 'Before you submit: how AI was involved') : L('提交前一句话：AI 参与说明', 'Before you submit: how AI was involved')}</div>
+          {left != null && <div style={{ fontSize: 12.5, color: left <= 120 ? '#c0392b' : '#6055f5', fontWeight: 600, marginBottom: 6 }}>{L(`还剩 ${Math.floor(left / 60)} 分 ${String(Math.floor(left % 60)).padStart(2, '0')} 秒：到点会自动交卷，这里已经写的会一起交上去；没写完的交卷后在报告页还能补`, `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} left. When time is up your work is submitted with whatever you've written here; you can finish these answers on the report page afterwards.`)}</div>}
           <div style={{ fontSize: 13, color: '#666', lineHeight: 1.7, marginBottom: 10 }}>{L('就像附在成果上的说明：AI 参与了哪些环节、哪些是你自己做的。会和你的作答记录比对，照实写就行；不写也能交。', 'Like a note attached to your work: which parts AI helped with and which you did yourself. It will be checked against your work record, so just be accurate. You can also skip it.')}</div>
           <textarea className="wk-ta" value={disc} onChange={e => setDisc(e.target.value)} rows={askReflect ? 3 : 4} autoFocus placeholder={L('比如：竞品表的初稿是 AI 整理的，我核了三家的价格、删了一家过期的；结论和测算是我自己写的', 'e.g. AI drafted the competitor table; I checked three prices and removed an outdated entry. The conclusion and the estimate are my own.')} style={{ width: '100%', boxSizing: 'border-box' }} />
           {askReflect && <ReflectFields v={refl} set={setRefl} L={L} />}
@@ -664,11 +669,14 @@ function Workspace({ token, sid, task, env, mode, narrow, grading, error, onSubm
           </div>}
         </main>}
         {/* AI 助手：卡片（可收） */}
-        {(narrow ? pane === 'ai' : aiOpen) && <aside data-tour="ai" style={{ width: narrow ? undefined : 352, flex: narrow ? 1 : 'none', padding: narrow ? '10px 10px' : '10px 12px 10px 0', display: 'flex', flexDirection: 'column', minHeight: 0, }}>
+        {(narrow ? pane === 'ai' : aiOpen) && <aside data-tour="ai" style={{ width: narrow ? undefined : aiW, flex: narrow ? 1 : 'none', padding: narrow ? '10px 10px' : '10px 12px 10px 0', display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
+          {/* 左边缘拖着调宽（12-03 宇宁：AI 窗口太窄、看得脖子疼）；双击在 352 和 半屏 之间切换 */}
+          {!narrow && <div title={L('拖动调宽 · 双击放大 / 还原', 'Drag to resize · double-click to widen / restore')} onMouseDown={e => { e.preventDefault(); const x0 = e.clientX, w0 = aiW; const mv = (ev: MouseEvent) => setAiW(Math.max(300, Math.min(Math.round(window.innerWidth * 0.7), w0 + (x0 - ev.clientX)))); const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); }; window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); }} onDoubleClick={() => setAiW(w => (w > 420 ? 352 : Math.round(window.innerWidth * 0.5)))} style={{ position: 'absolute', left: -6, top: 10, bottom: 10, width: 10, cursor: 'col-resize', zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 3, height: 40, borderRadius: 2, background: line }} /></div>}
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: panel, color: dark ? '#d6d8e6' : undefined, border: `1px solid ${line}`, borderRadius: 16, boxShadow: dark ? 'none' : '0 6px 24px rgba(30,30,60,.06)', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: `1px solid ${line}` }}>
               <span style={{ width: 22, height: 22, borderRadius: 7, background: 'linear-gradient(135deg,#6055f5,#12b5cb)', color: '#fff', fontSize: 12, display: 'grid', placeItems: 'center' }}>✦</span>
               <b style={{ fontSize: 13.5, flex: 1 }}>{L('AI 助手', 'AI assistant')}</b>
+              {!narrow && <button onClick={() => setAiW(w => (w > 420 ? 352 : Math.round(window.innerWidth * 0.5)))} title={aiW > 420 ? L('还原', 'Restore') : L('放大到半屏', 'Widen to half the screen')} style={{ border: `1px solid ${line}`, background: 'transparent', color: ink2, borderRadius: 6, padding: '0 6px', fontSize: 12, cursor: 'pointer', lineHeight: '20px' }}>{aiW > 420 ? '⇥' : '⇤'}</button>}
               <span style={{ fontSize: 11.5, color: ink2 }}>{L('读得到你打开的材料（图只读说明）', 'Reads the material you have open (images via their description)')}</span>
               {!narrow && <button onClick={() => setAiOpen(false)} style={miniBtn} title={L('收起', 'Hide')}>✕</button>}
             </div>
@@ -753,6 +761,32 @@ function ReportFull({ token, sid, task, report, participant }: { token: string; 
 }
 
 /** 报告页给候选人自己的（11-24，任务开了才出现）：同题第几 / 共几人、公开排行榜、自己重新打开再提交（像 Kaggle 多次提交） */
+/** 交卷后补答两问（12-03 宇宁：到点自动交卷，弹窗一晃就没了，两问没来得及答）：只有 AI 驾驭量表的报告、提交时没答过才出现，补一次 */
+function LateReflect({ token, sid, report, onDone }: { token: string; sid: string; report: any; onDone: (r: any) => void }) {
+  const L = useL();
+  const q = report?.fluency?.questionnaire;
+  const [text, setText] = useState(q?.disclosure || '');
+  const [r, setR] = useState<AiReflect>({});
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  if (report?.fluency?.scale !== 'v9' || report.fluency.status !== 'ok' || (q && (q.best || q.worst || q.share != null))) return null;
+  const go = async () => {
+    setBusy(true); setErr('');
+    const j = await fetch(`/api/work/${token}/sessions/${sid}/reflect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, reflect: r }) }).then(x => x.json()).catch(() => ({ ok: false, error: L('网络出错，再试一次', 'Network error, try again') }));
+    setBusy(false);
+    if (j.ok) onDone(j.report); else setErr(j.error || L('没存上，再试一次', 'Not saved, try again'));
+  };
+  return <div style={{ marginBottom: 16, padding: '16px 18px', borderRadius: 14, border: '1px solid #ddd9ff', background: '#faf9ff' }}>
+    <div style={{ fontWeight: 800, marginBottom: 4 }}>{L('补答：AI 参与说明和交付后两问', 'Add your reflection: how AI was involved')}</div>
+    <div style={{ fontSize: 13, color: '#666', lineHeight: 1.7, marginBottom: 10 }}>{L('提交时没来得及答（比如到点自动交卷了）。现在补上，会计入「质量责任」这一项、总分随之更新；只能补一次。', "You didn't get to answer these when submitting (for example, time ran out). Add them now; they count toward the quality-responsibility item and your total updates. You can do this once.")}</div>
+    <textarea className="wk-ta" value={text} onChange={e => setText(e.target.value)} rows={3} placeholder={L('AI 参与了哪些环节、哪些是你自己做的', 'Which parts AI helped with and which you did yourself')} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #e0e0ee', borderRadius: 8, padding: '8px 10px', font: 'inherit', fontSize: 13.5 }} />
+    <ReflectFields v={r} set={setR} L={L} />
+    {err && <div style={{ color: '#c0392b', fontSize: 13, marginTop: 6 }}>{err}</div>}
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+      <button onClick={go} disabled={busy || !(text.trim().length >= 10 || r.share != null || r.best?.trim() || r.worst?.trim())} style={{ border: 0, background: '#6055f5', color: '#fff', borderRadius: 8, padding: '7px 16px', cursor: 'pointer', font: 'inherit', fontWeight: 700, opacity: busy ? 0.6 : 1 }}>{busy ? L('重新算分中…（约半分钟）', 'Updating your score… (about 30 s)') : L('提交补答', 'Submit')}</button>
+    </div>
+  </div>;
+}
+
 function SelfExtras({ token, sid, lang }: { token: string; sid: string; lang?: Lang }) {
   const L = (zh: string, en: string) => pick(lang, zh, en);
   const [x, setX] = useState<{ peer?: { rank: number; of: number } | null; resubmit_left?: number; board?: boolean } | null>(null);

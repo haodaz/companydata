@@ -98,12 +98,13 @@ function Inner() {
       <InputNumber size="large" min={15} max={240} step={5} value={mins} onChange={v => setMins(v == null ? null : Number(v))} placeholder="默认 60" suffix="分钟" style={{ width: 170 }} />
       <span style={{ fontSize: 13.5, color: '#555' }}><Switch size="small" checked={autoSubmit} onChange={setAutoSubmit} style={{ marginRight: 8 }} />{autoSubmit ? '到点自动提交' : '不卡时间，超时可以继续'}</span>
     </div>
-    <div style={{ marginTop: 16 }}>
-      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>怎么评？</div>
-      <div style={{ fontSize: 12.5, color: '#888', marginBottom: 8 }}>决定候选人的报告和排名看哪部分。出好后在任务设置里也能改。</div>
-      <ScalePicker value={scale} onChange={setScale} />
-    </div>
   </Sec>;
+  // 评分方式单独一块（放在「限时多久」那一节里时，那一节的说明会跑到选项下面，像在说评分方式）
+  const scaleBlock = <div style={{ margin: '-4px 0 22px' }}>
+    <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>怎么评？</div>
+    <div style={{ fontSize: 12.5, color: '#888', marginBottom: 8 }}>决定候选人的报告和排名看哪部分。出好后在任务设置里也能改。</div>
+    <ScalePicker value={scale} onChange={setScale} />
+  </div>;
 
   return (
     <div style={{ minHeight: '100vh', background: '#f6f7fb', color: '#1a1a2e' }}>
@@ -163,8 +164,8 @@ function Inner() {
             <SampleUpload shared={false} onDone={s => { setRefs(x => [s, ...x]); setRef(s); }} pastePlaceholder="把整道题贴进来：背景、每一问、要给的数据、参考答案（有就带上）" />
             {ref?.summary && <div style={{ marginTop: 8, fontSize: 12.5, color: '#555', background: '#faf9ff', padding: '8px 12px', borderRadius: 10 }}>照这份出：{ref.summary}</div>}
           </Sec>}
-          {lib && delivery('3')}
-          {way === 'verbatim' && !lib && delivery('5')}
+          {lib && <>{delivery('3')}{scaleBlock}</>}
+          {way === 'verbatim' && !lib && <>{delivery('5')}{scaleBlock}</>}
           {lib && <Button type="primary" size="large" block icon={<RocketOutlined />} loading={!!busy} onClick={() => { if (!f.company.trim()) return message.warning('先说是哪家企业'); create(); }} style={{ height: 50, fontWeight: 700 }}>出任务（约 2–3 分钟）</Button>}
           {way === 'gen' && !lib && <Button type="primary" size="large" block onClick={() => { if (!f.company.trim() || !f.role.trim()) return message.warning('企业和要找的人都要填'); setPage(2); window.scrollTo({ top: 0, behavior: 'smooth' }); }} style={{ height: 50, fontWeight: 700, marginTop: 6 }}>下一步：任务设置 →</Button>}
           </>}
@@ -183,6 +184,7 @@ function Inner() {
             </div>
           </Sec>
           {delivery('3')}
+          {scaleBlock}
           <Sec n="4" t="题怎么出？" d="默认按你说的字面意思出、不替候选人拆步骤——考的是他自己的思路。">
             <div style={{ display: 'grid', gap: 10, fontSize: 13.5, color: '#555' }}>
               <span><Switch size="small" checked={deep} onChange={setDeep} style={{ marginRight: 8 }} />{deep ? '深度解读：可以从你说的事延伸到背后更大的问题，题更开放' : '按字面出：只覆盖你说的范围，不升维、不联想'}</span>

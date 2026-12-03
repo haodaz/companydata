@@ -6,6 +6,7 @@
  * 平台上的数据源：D1 = 和站内 AI 助手的每一轮（ai_chat），D5 = 交付物 + 交卷时的「AI 参与说明」，过程事件（采纳 / 粘贴 / 自己改稿）做 B23 的辅证。
  * 宇宁的 ai_fluency_v2.py 是参考实现，口径不一致的地方以 xlsx 为准，写在 docs 交接文档里。
  */
+import { findPII } from '@/lib/work/pii';
 import spec from './spec-v3.json';
 import extraPatterns from './patterns-extra.json';
 import { generateContent } from '@/lib/llm-client';
@@ -495,9 +496,7 @@ function detectNegatives(inp: FluencyInput, split: { ratio: number; self: string
   inp.chat.forEach((c, i) => {
     const t = c.q || '', quoted = split[i].ratio > 0.8;
     const masked = /(\*{3,}|x{3,}|已脱敏|打码|匿名)/i.test(t);
-    for (const [label, re] of PII) for (const m of t.matchAll(re)) {
-      const s = m[0];
-      if (label === '卡号' && !luhn(s)) continue;                                    // ② Luhn 不过 = 订单号 / 编号
+    for (const { kind: label, value: s } of findPII(t)) {   // 12-03：DOI / 编号里的一串数字不算（lib/work/pii）
       if (label === '邮箱' && (/@v?\d|name@|@commit/i.test(s))) continue;           // ③ 版本号 / 标识符
       if (masked) continue;
       hits.push({ id: 'N1', i, quote: `${label}：${s.slice(0, 4)}…`, quoted }); break;   // 严格模式：① 引用块不豁免，但标出来供申诉

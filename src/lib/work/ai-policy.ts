@@ -10,6 +10,7 @@
  *   - 公司对 AI 的态度先由程序数企业资料里的 AI 信号（命中的句子留作证据），再由模型判断。
  * 结果存在 work_tasks.task.ai_policy（JSON，不用迁移），评分时读；没有就现生成。
  */
+import { findPII, maskPII } from '@/lib/work/pii';
 import type { WorkContext, WorkTask } from '@/lib/work/generator';
 
 export type Use = 'encourage' | 'allow' | 'caution' | 'forbid';
@@ -144,7 +145,7 @@ ${Object.entries(sources).map(([k, v]) => `[${k}] ${v}`).join('\n')}
 /** 程序查的硬红线：问 AI 时贴了手机号 / 身份证号 / 邮箱 / 银行卡号（不靠模型判断） */
 export function hardRedFlags(aiChat: { t: number; q: string }[]): { t: number; what: string; quote: string }[] {
   const out: { t: number; what: string; quote: string }[] = [];
-  const pats: [RegExp, string][] = [[/(?<!\d)1[3-9]\d{9}(?!\d)/, '手机号'], [/(?<!\d)\d{17}[\dXx](?!\d)/, '身份证号'], [/[\w.+-]+@[\w-]+\.[\w.]+/, '邮箱'], [/(?<!\d)\d{16,19}(?!\d)/, '银行卡号']];
-  for (const c of aiChat) for (const [re, what] of pats) { const m = String(c.q || '').match(re); if (m) { out.push({ t: c.t, what, quote: m[0].replace(/(\d{3})\d+(\d{2})/, '$1****$2') }); break; } }
+  // 12-03：DOI / 订单号 / 哈希里的一串数字不算；卡号过 Luhn、身份证过校验位（lib/work/pii）
+  for (const c of aiChat) { const h = findPII(String(c.q || ''))[0]; if (h) out.push({ t: c.t, what: h.kind, quote: maskPII(h.value) }); }
   return out.slice(0, 6);
 }

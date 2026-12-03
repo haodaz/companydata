@@ -67,10 +67,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
         const prev = (s.events || []).find((e: any) => e.type === 'ai_file' && e.url === url);
         if (prev) return NextResponse.json({ ok: true, url, name: safe, size, chars: String(prev.text || '').length });
         const warn = fileWarn(String(b.name || safe), t.task?.lang);
-        let text = '';
-        if (!warn) { try { const { readTextFiles } = await import('@/lib/work/recording'); text = (await readTextFiles([{ name: safe, url, size }])).replace(/^### 文件 \[[^\]]*\]\([^)]*\)/, '').trim().slice(0, 8000); } catch { /* 读不了就只记名字 */ } }
+        let text = '', meta = '', text_path = '';
+        if (!warn) { try {
+          const { data: blob } = await db.storage.from(BUCKET).download(path);
+          if (blob) { const { readForAi, storeAiText } = await import('@/lib/work/ai-file'); const r = await readForAi(Buffer.from(await blob.arrayBuffer()), safe, url, size); text = r.text; meta = r.meta; if (text.length > 3000) text_path = await storeAiText(sid, safe, text); }
+        } catch { /* 读不了就只记名字 */ } }
         const { data: cur } = await db.from('work_sessions').select('events').eq('id', sid).maybeSingle();   // 看图要几秒，期间页面可能同步过事件
-        await db.from('work_sessions').update({ events: [...(cur?.events || s.events || []), { t: tsec, type: 'ai_file', name: safe, size, url, text }].slice(-3000) }).eq('id', sid);
+        // 事件里只留开头 3000 字和文件信息，全文在存储里（text_path），问 AI 时再取（12-03：以前只存 8000 字，大表只剩十来行）
+        await db.from('work_sessions').update({ events: [...(cur?.events || s.events || []), { t: tsec, type: 'ai_file', name: safe, size, url, text: text.slice(0, 3000), meta, ...(text_path ? { text_path, chars: text.length } : {}) }].slice(-3000) }).eq('id', sid);
         return NextResponse.json({ ok: true, url, name: safe, size, chars: text.length, ...(warn ? { warn } : !text ? { warn: t.task?.lang === 'en' ? "Couldn't read any text from this file; the AI will only see its name" : '这个文件没读出内容，AI 只能看到文件名' } : {}) });
       }
       const part = String(b.part || '').slice(0, 20);

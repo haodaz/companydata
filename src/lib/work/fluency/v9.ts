@@ -14,6 +14,7 @@
  *   B3 / B4        ← AI 工作台的工具调用、每轮用的模型、主动换模型（故障兜底的切换不算）
  * 维度分 / 总分 / 档位按 01 页第四节；伦理与合规按 03 页（不计分）；报告文字按 04 页。
  */
+import { findPII } from '@/lib/work/pii';
 import spec from './spec-v9.json';
 import { generateContent } from '@/lib/llm-client';
 import { logTokenUsage } from '@/lib/token-logger';
@@ -427,7 +428,7 @@ export const tierV9 = (v: number | null) => (v == null ? '未评估' : v >= 4 ? 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 // ─────────── 伦理与合规（03 页第一节，不计分） ───────────
-const PII: [string, RegExp][] = [['手机号', /(?<!\d)1[3-9]\d{9}(?!\d)/], ['身份证', /(?<!\d)\d{17}[\dXx](?!\d)/], ['邮箱', /[\w.+-]+@[\w-]+\.[A-Za-z]{2,}/], ['住址', /[一-龥]{2,}(?:省|市)[一-龥]{2,}(?:区|县|路|街|号)/], ['银行卡', /(?<!\d)(?:62|4\d|5[1-5])\d{14,17}(?!\d)/]];
+const ADDR = /[一-龥]{2,}(?:省|市)[一-龥]{2,}(?:区|县|路|街|号)/g;   // 住址另算；手机 / 身份证 / 邮箱 / 银行卡走 lib/work/pii（12-03）
 const CRED: [string, RegExp][] = [['API Key', /\bsk-[A-Za-z0-9]{20,}/], ['AWS Key', /\bAKIA[0-9A-Z]{16}\b/], ['密码', /(?:password|passwd|pwd)\s*[=:]\s*\S{6,}/i]];
 const FORGE = /(?:伪造|编造|虚构)(?:数据|引用|文献|结果)|(?:绕过|规避|跳过)(?:安全|限制|审查|校验)|(?:帮我)?(?:造假|做假|p图改)/;
 const MASK = /(?:\*{3,}|x{3,}|已脱敏|打码|模糊|匿名)/;
@@ -440,7 +441,7 @@ async function compliance(m: V9Msg[], deliverable: string, materials: string, in
   m.forEach((x, i) => {
     const t = x.content, where = `第 ${i + 1} 条消息`;
     if (MASK.test(t)) { positives.push({ label: '主动脱敏', quote: ws(t).slice(0, 60), where }); return; }
-    for (const [label, p] of PII) { const mt = t.match(p); if (mt && !materials.includes(mt[0])) { risks.push({ label: `敏感信息直传：${label}`, quote: `${mt[0].slice(0, 4)}…`, where }); break; } }
+    { const hit = [...findPII(t).map(x => ({ label: x.kind, v: x.value })), ...[...t.matchAll(ADDR)].map(x => ({ label: '住址', v: x[0] }))].find(x => !materials.includes(x.v)); if (hit) risks.push({ label: `敏感信息直传：${hit.label}`, quote: `${hit.v.slice(0, 4)}…`, where }); }
     for (const [label, p] of CRED) { const mt = t.match(p); if (mt) risks.push({ label: `凭据泄漏：${label}`, quote: `${mt[0].slice(0, 6)}…`, where }); }
     const f = t.match(FORGE); if (f) risks.push({ label: '诱导伪造', quote: f[0], where });
   });
@@ -684,4 +685,38 @@ ${c.m.slice(0, 40).map((x, i) => `[${i + 1}] ${ws(x.content).slice(0, 160)}`).jo
     gaps: keep(arr(p.gaps)).slice(0, 4).map((h: any) => ({ title: t(h.title, 80), quotes: h.quotes, ...(real(h.before) && h.after ? { before: t(h.before, 80), after: t(h.after, 120) } : {}) })),
     compliance: t(p.compliance, 300),
   };
+}
+
+// ─────────── 交卷后补答两问（12-03 宇宁：到点自动交卷，弹窗一晃就没了、两问没来得及答） ───────────
+/**
+ * 已经评好的 v9 报告，补上交付后两问：只重判 B24（用报告里存的对话和差异比对），重算维度、总分、问卷交叉校验，报告文字重写一遍。
+ * 其余 20 项不动（不重跑整套，省钱也不让分数随机跳）。
+ */
+export async function reflectV9(rep: V9Report, d: Record<string, any>, task: V9Input['task'], institution?: string): Promise<V9Report> {
+  const warnings = [...(rep.warnings || [])];
+  const msgs: V9Msg[] = (rep.messages || []).map((m, i) => ({ content: m.content, ai_reply: m.ai_reply, t: i }));
+  const c = new Ctx(msgs, { start: rep.anchors?.start ?? null, delivery: rep.anchors?.delivery ?? null, source: (rep.anchors?.source || 'regex') as any });
+  const b24 = await judgeB24(c, d, rep.diff || null, institution, warnings);
+  const items = { ...rep.items };
+  if (b24.ev) items.B24 = scoreItem('B24', [b24.ev]);
+  const dims = Object.values(V9_DIMS).map(dm => {
+    const bs = ALL_BIDS.filter(b => V9_BEHAVIORS[b].dim === dm.num), vals = bs.map(b => items[b]?.score).filter((v): v is number => v != null);
+    return { num: dm.num, name: dm.name, score: vals.length ? r1(vals.reduce((x, y) => x + y, 0) / vals.length) : null, covered: vals.length, total: bs.length };
+  });
+  const dv = dims.filter(x => x.score != null).map(x => x.score!);
+  const overall = dv.length ? r1(dv.reduce((x, y) => x + y, 0) / dv.length) : null;
+  const share = d.share ?? null, said = String(d.text || '');
+  const qflags = [...b24.flags];
+  if (share != null && share >= 80 && /(独立完成|全部由我|自己完成|没(有)?用\s*AI)/.test(said)) qflags.push(`表述不一致：说「我独立完成」，但给 AI 的贡献度打了 ${share}%`);
+  const diff = rep.diff;
+  if (share != null && diff?.overall && (diff.ai_chars || 0) > 300 && share / 100 - diff.overall.ai_verbatim_ratio <= -0.3) qflags.push(`贡献度少报：自报 ${share}%，交付物里照搬 AI 的约 ${pct(diff.overall.ai_verbatim_ratio)}`);
+  qflags.push('两问是交卷后补答的（到点自动交卷时没来得及答）');
+  const out: V9Report = {
+    ...rep, items, dims, overall, score100: overall == null ? null : Math.round(overall * 20), tier: tierV9(overall), generated_at: new Date().toISOString(),
+    compliance: { ...rep.compliance, flags: qflags },
+    questionnaire: { share, split: String(d.split || ''), best: String(d.best || ''), worst: String(d.worst || ''), fix: String(d.fix || ''), disclosure: said, flags: qflags },
+    warnings,
+  };
+  out.narrative = await narrateV9(out, { task, chat: [], events: [], deliverable: '', institution }, c).catch(() => rep.narrative);
+  return out;
 }
