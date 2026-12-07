@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATA → 本</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#fff}
+  body{display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+  .stage{width:min(72vmin,360px);aspect-ratio:1}
+  svg{width:100%;height:100%;display:block}
+  .cap{margin-top:10px;text-align:center;color:#8a8fa6;font-size:13px;letter-spacing:.12em}
+</style>
+</head>
+<body>
+<div>
+  <div class="stage"><svg id="s" viewBox="0 0 240 240" aria-label="ATA 合成「本」"></svg></div>
+  <div class="cap" id="cap">ATA · 本事</div>
+</div>
+<script>
+/*
+ * ATA 三个字母合成「本」（2026-12-07 主人：左右两个 A 收到中间，T 是一横一竖的贯穿）。
+ * T 的一横 → 本的一横；T 的一竖 → 本的贯穿一竖；左 A 的左腿 → 丿；右 A 的右腿 → ㇏；
+ * 两个 A 的内腿收进中间那一竖；两个 A 的横杠合成本下面的短横。?t=秒 定格（录屏用），?loop=0 只播一次。
+ */
+const RED = '#D80C18';
+const q = new URLSearchParams(location.search);
+const FIX = q.has('t') ? parseFloat(q.get('t')) : null;
+const LOOP = q.get('loop') !== '0';
+// 每一笔：[ATA 里的起点、终点] → [本 里的起点、终点]；w0 / w1 是两头的笔画粗细，fade 表示合并后淡出
+const STROKES = [
+  { id: 'Th', a: [[88, 64], [152, 64]], b: [[38, 84], [202, 84]], w0: 22, w1: 17 },          // T 一横 → 本 一横
+  { id: 'Tv', a: [[120, 64], [120, 182]], b: [[120, 34], [120, 208]], w0: 22, w1: 17 },      // T 一竖 → 贯穿一竖
+  { id: 'L1', a: [[18, 182], [48, 62]], b: [[44, 168], [116, 90]], w0: 20, w1: 16 },          // 左 A 左腿 → 丿
+  { id: 'R2', a: [[192, 62], [222, 182]], b: [[124, 90], [196, 168]], w0: 20, w1: 16 },       // 右 A 右腿 → ㇏
+  { id: 'L2', a: [[48, 62], [78, 182]], b: [[120, 92], [120, 190]], w0: 20, w1: 17, fade: 1 }, // 左 A 内腿 → 收进一竖
+  { id: 'R1', a: [[162, 182], [192, 62]], b: [[120, 190], [120, 92]], w0: 20, w1: 17, fade: 1 }, // 右 A 内腿 → 收进一竖
+  { id: 'Lb', a: [[30, 140], [66, 140]], b: [[84, 156], [156, 156]], w0: 14, w1: 15 },        // 左 A 横杠 → 短横
+  { id: 'Rb', a: [[174, 140], [210, 140]], b: [[84, 156], [156, 156]], w0: 14, w1: 15, fade: 1 }, // 右 A 横杠 → 短横（重合后淡出）
+];
+const svg = document.getElementById('s');
+const NS = 'http://www.w3.org/2000/svg';
+// 「本」定稿时外面浮出的圆角方框（本事图标的样子），和一枚小红点
+const frame = document.createElementNS(NS, 'rect');
+Object.entries({ x: 16, y: 16, width: 208, height: 208, rx: 40, fill: 'none', stroke: RED, 'stroke-width': 3, opacity: 0 }).forEach(([k, v]) => frame.setAttribute(k, v));
+svg.appendChild(frame);
+const dot = document.createElementNS(NS, 'circle');
+Object.entries({ cx: 214, cy: 26, r: 9, fill: RED, opacity: 0 }).forEach(([k, v]) => dot.setAttribute(k, v));
+svg.appendChild(dot);
+// 字母的上下切平：ATA 时裁到字身高度（A 的尖和脚是平的，像字体里的 A），合成「本」时放开
+const defs = document.createElementNS(NS, 'defs');
+const clip = document.createElementNS(NS, 'clipPath'); clip.setAttribute('id', 'body');
+const cr = document.createElementNS(NS, 'rect'); cr.setAttribute('x', 0); cr.setAttribute('width', 240);
+clip.appendChild(cr); defs.appendChild(clip); svg.appendChild(defs);
+const g = document.createElementNS(NS, 'g'); g.setAttribute('clip-path', 'url(#body)'); svg.appendChild(g);
+const lines = STROKES.map(s => {
+  const l = document.createElementNS(NS, 'line');
+  l.setAttribute('stroke', RED); l.setAttribute('stroke-linecap', 'square');
+  g.appendChild(l); return l;
+});
+const ease = x => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);   // easeInOutCubic
+const clamp = x => Math.max(0, Math.min(1, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+// 时间线（秒）：0–0.7 ATA 停住；0.7–1.9 合成；1.9–3.4 本 停住 + 方框浮出；3.4–4.0 淡回 ATA（循环）
+const T = { hold: .7, morph: 1.2, show: 1.5, back: .6 };
+const TOTAL = T.hold + T.morph + T.show + T.back;
+function draw(t) {
+  let m;   // 0 = ATA，1 = 本
+  if (t < T.hold) m = 0;
+  else if (t < T.hold + T.morph) m = ease((t - T.hold) / T.morph);
+  else if (t < T.hold + T.morph + T.show) m = 1;
+  else m = 1 - ease((t - T.hold - T.morph - T.show) / T.back);
+  STROKES.forEach((s, i) => {
+    // 两个 A 先往中间收、T 后跟上：每一笔错开一点
+    const k = clamp((m - (s.id[0] === 'T' ? .12 : 0)) / .88);
+    const e = s.id[0] === 'T' ? k : clamp(m / .88);
+    const P = [0, 1].map(j => [lerp(s.a[j][0], s.b[j][0], e), lerp(s.a[j][1], s.b[j][1], e)]);
+    const l = lines[i];
+    l.setAttribute('x1', P[0][0]); l.setAttribute('y1', P[0][1]); l.setAttribute('x2', P[1][0]); l.setAttribute('y2', P[1][1]);
+    l.setAttribute('stroke-width', lerp(s.w0, s.w1, e));
+    l.setAttribute('opacity', s.fade ? 1 - clamp((e - .82) / .18) : 1);
+  });
+  const c = clamp(m / .35);   // 一开始合成就放开裁剪
+  cr.setAttribute('y', lerp(62, 0, c)); cr.setAttribute('height', lerp(120, 240, c));
+  const f = clamp((m - .85) / .15);
+  frame.setAttribute('opacity', f); dot.setAttribute('opacity', f);
+  frame.setAttribute('transform', `translate(120 120) scale(${lerp(.9, 1, f)}) translate(-120 -120)`);
+  document.getElementById('cap').textContent = m > .5 ? '本 事' : 'A T A';
+}
+if (FIX != null) draw(FIX);
+else {
+  const t0 = performance.now();
+  const tick = now => {
+    let t = (now - t0) / 1000;
+    if (LOOP) t %= TOTAL; else t = Math.min(t, T.hold + T.morph + T.show);
+    draw(t);
+    if (LOOP || t < T.hold + T.morph + T.show) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

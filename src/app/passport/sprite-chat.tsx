@@ -134,40 +134,46 @@ export function SpriteFab({ chat, onOpen }: { chat: SpriteChat; onOpen: () => vo
   );
 }
 
-export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat; demo: boolean; onClose: () => void; onView: (v: ResultView) => void }) {
+/** 签签对话正文：手机上包在侧滑 Sheet 里，宽屏工作台里直接嵌在对话区（2026-12-07 主人：本事做成以签签为主的工作台） */
+export function SpriteChatBody({ chat, demo, onView, onRes }: { chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void; onRes: (o: Options) => void }) {
   const [text, setText] = useState('');
-  const [res, setRes] = useState<Options | null>(null);
+  const setRes = onRes;
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [chat.views, chat.live]);
   return (
+        <div className="tp-chat">
+    <div className="tp-chat-head">
+      <Sprite state={chat.busy && !chat.live ? 'think' : chat.live ? 'talk' : chat.state} />
+      <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示用的本事：先回答四个常见问题' : '一直陪着你和你的本事，要改什么先给你确认'}</span></div>
+    </div>
+    <div className="tp-chat-log" ref={log} aria-live="polite">
+      <div className="tp-msg ai">{GREET}</div>
+      {chat.views.map(v => v.kind === 'card'
+        ? <ConfirmCard key={v.key} c={v.card} onAnswer={yes => chat.answer(v.card, yes)} />
+        : v.kind === 'result'
+          ? <div key={v.key} className="tp-result"><i aria-hidden>✓</i><div><b>{v.summary}</b>{v.view && <button type="button" className="tp-link-btn" onClick={() => onView(v.view!)}>点击查看 ›</button>}</div></div>
+          : v.kind === 'options'
+            ? <div key={v.key} className="tp-optcard"><div><b>{v.options.title}</b><span>{SPRITE_NAME}挑了 {v.options.items.length} 样，选一个</span></div><button type="button" className="tp-btn v sm" onClick={() => setRes(v.options)}>打开看看</button></div>
+            : <div key={v.key} className={`tp-msg ${v.kind}`}>{v.text}</div>)}
+      {chat.live && <div className="tp-msg ai">{plain(chat.live)}</div>}
+      {chat.busy && !chat.live && <div className="tp-msg tool">{SPRITE_NAME}正在翻你的本事…</div>}
+    </div>
+    <div className="tp-quick">{QUICK.map(q => <button type="button" key={q} disabled={chat.busy} onClick={() => chat.send(q)}>{q}</button>)}</div>
+    <div className="tp-chat-in">
+      <textarea className="tp-input" rows={1} value={text} maxLength={800} placeholder={demo ? `登录后${SPRITE_NAME}才能回答你自己的问题` : `问${SPRITE_NAME}，或者让她帮你办点事`}
+        onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); chat.send(text); setText(''); } }} />
+      <button type="button" className="tp-btn v sm" disabled={chat.busy || !text.trim()} onClick={() => { chat.send(text); setText(''); }}>发送</button>
+    </div>
+        </div>
+  );
+}
+
+export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat; demo: boolean; onClose: () => void; onView: (v: ResultView) => void }) {
+  const [res, setRes] = useState<Options | null>(null);
+  return (
     <>
     <Sheet onClose={onClose} label={SPRITE_TITLE} variant="side">
-      {() => (
-        <div className="tp-chat">
-          <div className="tp-chat-head">
-            <Sprite state={chat.busy && !chat.live ? 'think' : chat.live ? 'talk' : chat.state} />
-            <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示用的本事：先回答四个常见问题' : '一直陪着你和你的本事，要改什么先给你确认'}</span></div>
-          </div>
-          <div className="tp-chat-log" ref={log} aria-live="polite">
-            <div className="tp-msg ai">{GREET}</div>
-            {chat.views.map(v => v.kind === 'card'
-              ? <ConfirmCard key={v.key} c={v.card} onAnswer={yes => chat.answer(v.card, yes)} />
-              : v.kind === 'result'
-                ? <div key={v.key} className="tp-result"><i aria-hidden>✓</i><div><b>{v.summary}</b>{v.view && <button type="button" className="tp-link-btn" onClick={() => onView(v.view!)}>点击查看 ›</button>}</div></div>
-                : v.kind === 'options'
-                  ? <div key={v.key} className="tp-optcard"><div><b>{v.options.title}</b><span>{SPRITE_NAME}挑了 {v.options.items.length} 样，选一个</span></div><button type="button" className="tp-btn v sm" onClick={() => setRes(v.options)}>打开看看</button></div>
-                  : <div key={v.key} className={`tp-msg ${v.kind}`}>{v.text}</div>)}
-            {chat.live && <div className="tp-msg ai">{plain(chat.live)}</div>}
-            {chat.busy && !chat.live && <div className="tp-msg tool">{SPRITE_NAME}正在翻你的本事…</div>}
-          </div>
-          <div className="tp-quick">{QUICK.map(q => <button type="button" key={q} disabled={chat.busy} onClick={() => chat.send(q)}>{q}</button>)}</div>
-          <div className="tp-chat-in">
-            <textarea className="tp-input" rows={1} value={text} maxLength={800} placeholder={demo ? `登录后${SPRITE_NAME}才能回答你自己的问题` : `问${SPRITE_NAME}，或者让她帮你办点事`}
-              onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); chat.send(text); setText(''); } }} />
-            <button type="button" className="tp-btn v sm" disabled={chat.busy || !text.trim()} onClick={() => { chat.send(text); setText(''); }}>发送</button>
-          </div>
-        </div>
-      )}
+      {() => <SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} />}
     </Sheet>
     {res && <ResourceSheet options={res} onClose={() => setRes(null)} onPick={it => { setRes(null); chat.send(it.say); }} />}
     </>
@@ -175,7 +181,7 @@ export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat;
 }
 
 /** 资源抽屉：一张张可选的资源卡片，点选后把选择告诉签签，再走确认卡 → 执行 → 结果卡 */
-function ResourceSheet({ options, onClose, onPick }: { options: Options; onClose: () => void; onPick: (it: OptionItem) => void }) {
+export function ResourceSheet({ options, onClose, onPick }: { options: Options; onClose: () => void; onPick: (it: OptionItem) => void }) {
   return (
     <Sheet onClose={onClose} label={options.title} variant="side">
       {close => (

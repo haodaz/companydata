@@ -12,7 +12,7 @@ const END = -100;   // 翻过去的角度：过了 -90° 背面朝人，backface
 const EASE = 'cubic-bezier(.3, .1, .25, 1)';
 type Turn = { dir: 'fwd' | 'back'; leaf: number; base: number; target: number; angle: number; anim: boolean; commit: boolean };
 
-export function Book({ pages, index, onIndex, keys = true, chrome = 200, immersive = false }: { pages: BookPage[]; index: number; onIndex: (i: number) => void; keys?: boolean; chrome?: number; immersive?: boolean }) {
+export function Book({ pages, index, onIndex, keys = true, chrome = 200, immersive = false, side }: { pages: BookPage[]; index: number; onIndex: (i: number) => void; keys?: boolean; chrome?: number; immersive?: boolean; side?: React.ReactNode }) {
   const [turn, setTurn] = useState<Turn | null>(null);
   const [quiet, setQuiet] = useState(false);   // 底下那页要不要重放落章动画（往回翻 / 弹回时不重放）
   const [rub, setRub] = useState(0);           // 第一页 / 最后一页再拖：橡皮筋
@@ -112,6 +112,7 @@ export function Book({ pages, index, onIndex, keys = true, chrome = 200, immersi
   return (
     <div className={`tp-stage${immersive ? ' imm' : ''}`} style={{ ['--chrome' as string]: `${chrome}px` }}>
       <div className="tp-book">
+        {side /* 工作台：贴在书侧面的索引便签 */}
         <div className="tp-book-in" ref={inRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} onClickCapture={onClickCapture}>
           <div className="tp-book-edge" />
           <div key={pages[baseIdx].key} className={`tp-base${quiet ? '' : ' tp-anim'}`} style={rub ? { transform: `translateX(${rub}px)`, transition: 'none' } : undefined}>

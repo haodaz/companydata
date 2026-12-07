@@ -28,6 +28,7 @@ import { COVERS, MOTTO_MAX, PAPERS, PATTERNS, lookVars, type CoverPattern, type 
 import type { OwnerBundle } from './api-types';
 import { QUICK, SpriteFab, SpriteSheet, spriteNudge, useSpriteChat, type Confirm, type ExecResult, type ResultView } from './sprite-chat';
 import { Sprite, SPRITE_NAME } from './sprite';
+import { BookIndex, ChatView, ExploreView, PanelPage, RecordsView, WbNav, exploreCounts, useWide, type WbView } from './workbench';
 
 type Tab = 'book' | 'add' | 'get' | 'share' | 'me';
 export type OwnerMode = { kind: 'demo' } | { kind: 'real'; bundle: OwnerBundle } | { kind: 'preview'; bundle: OwnerBundle };
@@ -48,6 +49,10 @@ function OwnerView({ store }: { store: Store }) {
   const hydrated = useHydrated();
   const holder = store.holder;
   const [tab, setTab] = useState<Tab>('book');
+  // 宽屏工作台（workbench.tsx）：签签为主，护照、记录、探索、分享、定制各一个视图
+  const wide = useWide();
+  const [view, setView] = useState<WbView>('chat');
+  const [navMin, setNavMin] = useState(false);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; n: number } | null>(null);
@@ -90,7 +95,7 @@ function OwnerView({ store }: { store: Store }) {
 
   /** 刚加的一条：翻到它所在的页、只在它身上播一次盖戳 / 贴签动效 */
   const land = (id: string, msg: string) => {
-    setFresh(id); setJump(id); setTab('book'); say(msg);
+    setFresh(id); setJump(id); setTab('book'); setView(v => (v === 'chat' ? 'chat' : 'book')); say(msg);
     window.setTimeout(() => setFresh(f => (f === id ? null : f)), 2800);
   };
   const addSelf = (a: Omit<NewSelf, 'id'>) => {
@@ -153,6 +158,7 @@ function OwnerView({ store }: { store: Store }) {
   /** 结果卡「点击查看」：收起对话，护照翻到对应的地方，把变化的那块高亮一下 */
   const viewResult = (v: ResultView) => {
     setChatOpen(false);
+    if (wide && v.kind === 'tab') { setView(v.tab === 'get' ? 'explore' : v.tab); return; }
     if (v.kind === 'tab') { setTab(v.tab); return; }
     setTab('book');
     if (v.kind === 'claim') { setJump(v.id); setFresh(v.id); window.setTimeout(() => setFresh(f => (f === v.id ? null : f)), 2800); return; }
@@ -167,6 +173,41 @@ function OwnerView({ store }: { store: Store }) {
   const askNudge = () => { setChatOpen(true); chat.setUnread(false); if (!chat.views.length) chat.send(nudge?.ask || QUICK[1]); };
 
   const finishOnboard = () => { setStage(null); store.finishOnboarding().catch(() => undefined); };
+
+  /* ---------- 宽屏：工作台 ---------- */
+  if (wide) {
+    const all = [...claims.values()];
+    const bookNode = (chrome: number) => (
+      <div className={`tp-owner-book${flash ? ' tp-flash' : ''}`}>
+        <Book pages={pages} index={safeIndex} onIndex={setIndex} keys={!open && !lib && !stage} chrome={chrome} side={<BookIndex pages={pages} index={safeIndex} onIndex={setIndex} />} />
+      </div>
+    );
+    return (
+      <HolderProvider holder={holder}>
+        <div className="tp-root wb-root" style={lookVars(holder.look)}>
+          <div className="wb">
+            <WbNav view={view} onView={v => { setView(v); if (v === 'chat') chat.setUnread(false); }} holder={holder} counts={exploreCounts(store, all)} collapsed={navMin} onCollapse={() => setNavMin(x => !x)} />
+            <main className="wb-main">
+              {view === 'chat' && <ChatView chat={chat} demo={holder.demo} onView={viewResult} book={bookNode(150)} bookTitle={pages[safeIndex]?.tab || ''} onFullBook={() => setView('book')} />}
+              {view === 'book' && <div className="wb-bookpage">{bookNode(110)}</div>}
+              {view === 'records' && <RecordsView claims={all} onOpen={setOpen} />}
+              {view === 'explore' && <ExploreView store={store} onOpen={setOpen} onAddDemo={addDemo} onAsk={q => { setView('chat'); chat.send(q); }} />}
+              {view === 'add' && <PanelPage title="加一条" note="自己做过的事：经历、作品、证书，盖成「本人填写」的章；可以申请平方核验。"><AddPanel store={store} onAdd={addSelf} onOpen={id => { setView('book'); setJump(id); setOpen(id); }} /></PanelPage>}
+              {view === 'share' && <PanelPage title="分享" note="按次授权：只开放需要的那几页，到期自动失效，随时撤回。"><SharePanel store={store} onRevoke={revoke} onLog={() => { setIndex(accessIndex); setView('book'); }} say={say} /></PanelPage>}
+              {view === 'me' && <PanelPage title="定制" note="昵称、简介、联系方式可见范围、证件照，还有封面和纸张。"><ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
+                onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
+                onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} /></PanelPage>}
+            </main>
+          </div>
+          {holder.demo ? <span className="tp-demo-tag">演示数据</span> : <span className="tp-demo-tag beta">内测</span>}
+          {openClaim && <ClaimDrawer c={openClaim} avatar={profile.avatar} onClose={() => setOpen(null)} actions={actions} shareOrigin={hydrated ? window.location.origin : undefined} />}
+          {lib && <DemoLibSheet store={store} filter={lib} onPick={addDemo} onClose={() => setLib(null)} />}
+          {stage && <Onboarding stage={stage} store={store} say={say} onStage={setStage} onDone={finishOnboard} goBook={() => { setView('book'); setIndex(0); }} />}
+          {toast && <Toast key={toast.n} msg={toast.msg} onDone={() => setToast(null)} />}
+        </div>
+      </HolderProvider>
+    );
+  }
 
   return (
     <HolderProvider holder={holder}>
