@@ -47,8 +47,17 @@ export type SimTrace = Record<string, any>;
 
 const optLabel = (step: SimStep, id: string) => step.options?.find(o => o.id === id)?.label || id;
 
-/** 某一步的操作，写成一句人话（报告里展示、也用来喂给评分的大模型） */
+/**
+ * 某一步的操作，写成一句人话（报告里展示、也用来喂给评分的大模型）。
+ * 一定返回文字：章节改过题型（12-07 国内主持人空间：第三步从「分配比例」改成「单选」，存着的参考做法还是一组数字），
+ * 旧格式的值直接塞进页面会整页崩（React 不能渲染对象）。
+ */
 export function describeStep(step: SimStep, value: any): string {
+  const out: any = describeStep0(step, value);
+  if (typeof out === 'string') return out;
+  try { return out && typeof out === 'object' ? Object.entries(out).map(([k, v]) => `${optLabel(step, k)} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('；') : String(out ?? ''); } catch { return ''; }
+}
+function describeStep0(step: SimStep, value: any): string {
   if (value === undefined || value === null || value === '') return '（未操作）';
   switch (step.type) {
     case 'choose': return optLabel(step, value);
@@ -149,6 +158,28 @@ export function sanitizeSim(raw: any): Sim | null {
     sim.art = { cover: url(raw.art.cover)!, scenes: pick(raw.art.scenes), npcs: pick(raw.art.npcs) };
   }
   return sim;
+}
+
+/**
+ * 把一条轨迹（参考做法 / 作答）按当前章节的题型整理一遍再拿来显示、对比、示范：
+ * 只保留原来就有、且和当前题型对得上的步；_why / _explain 这类附注原样留着。章节改过题型时，对不上的那步当作没有。
+ */
+export function fitTrace<T extends Record<string, any> | null | undefined>(sim: Sim | null | undefined, raw: T): T {
+  if (!raw || !sim?.steps?.length) return raw;
+  const clean = sanitizeTrace(sim, raw) as Record<string, any>, out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw)) if (k.startsWith('_')) out[k] = v;
+  for (const s of sim.steps) {
+    const v = (raw as any)[s.id];
+    if (v === undefined || v === null) continue;
+    const ok = s.type === 'choose' ? typeof v === 'string'
+      : s.type === 'multi' || s.type === 'drill' ? Array.isArray(v)
+      : s.type === 'classify' || s.type === 'allocate' ? typeof v === 'object' && !Array.isArray(v)
+      : s.type === 'slider' ? typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v)))
+      : s.type === 'bench' ? typeof v === 'object' && !Array.isArray(v)
+      : typeof v === 'string';
+    if (ok && clean[s.id] !== undefined) out[s.id] = clean[s.id];
+  }
+  return out as T;
 }
 
 /** 清洗一条轨迹，只保留合法的值 */

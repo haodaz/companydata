@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Sim, SimReveal, SimStep, SimTrace } from '@/lib/skill-sim';
-import { compareStep, describeStep } from '@/lib/skill-sim';
+import { compareStep, describeStep, fitTrace } from '@/lib/skill-sim';
 import { BenchRunner, SnapshotStrip } from '@/components/lab/BenchRunner';
 import { Splat3D } from '@/components/lab/Splat3D';
 import type { Beta3DScene } from '@/lib/lab-3d-beta';
@@ -422,7 +422,9 @@ export function SimStage({ title, role, header, onExit, children, immersive }: {
 }
 
 /** 操作回放：逐步对照「我的操作 / 专家的操作」 */
-export function TraceCompare({ sim, trace, expertTrace, expertName }: { sim: Sim; trace: SimTrace; expertTrace?: SimTrace | null; expertName?: string }) {
+export function TraceCompare({ sim, trace: rawTrace, expertTrace: rawExpert, expertName }: { sim: Sim; trace: SimTrace; expertTrace?: SimTrace | null; expertName?: string }) {
+  // 按当前题型整理：章节改过题型后，旧格式的参考做法 / 作答对不上的那步当作没有（12-07 国内主持人空间交卷后整页崩）
+  const trace = fitTrace(sim, rawTrace), expertTrace = fitTrace(sim, rawExpert);
   return (
     <div>
       {sim.steps.filter(s => s.type !== 'text').map((s, i) => {

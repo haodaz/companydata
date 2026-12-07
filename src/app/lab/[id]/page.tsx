@@ -15,7 +15,7 @@ import { SimRunner, SimStage, TraceCompare, enterFullscreen } from '@/components
 import { ChatLauncher } from '@/components/kg/PersonaChat';
 import { useNicknames } from '@/components/kg/useNicknames';
 import { NicknameEditor } from '@/components/kg/NicknameEditor';
-import { traceToText, type Sim, type SimTrace } from '@/lib/skill-sim';
+import { fitTrace, traceToText, type Sim, type SimTrace } from '@/lib/skill-sim';
 import { GENERIC_CHAPTER_RUBRIC, INVOCATION_KIND, SKILL_KIND, expertiseLevel, scoreColor, scoreLevel, tzLabel, type InterviewTurn, type RubricItem } from '@/lib/skill-lab';
 
 type Mode = 'career' | 'teach' | 'test' | 'learn' | 'solve' | 'ledger' | 'eco' | 'jd';
@@ -370,7 +370,7 @@ function SolveOutput({ text, fresh }: { text: string; fresh: boolean }) {
 
 /** 评分报告正文：抽屉和沉浸舞台共用 */
 /** 生涯体验（career）不是考核：成绩单换成「体验记录」，不出胜任度评级、不显示分数 */
-function ReportBody({ sub, rubric, sim, skill, actions, career }: { sub: any; rubric: any[]; sim: Sim | null; skill: any; actions?: React.ReactNode; career?: boolean }) {
+function ReportBody({ sub, rubric, sim, skill, expert, actions, career }: { sub: any; rubric: any[]; sim: Sim | null; skill: any; /** 这一章的参考做法（多段空间每章各有一份；不给就用空间那份） */ expert?: SimTrace | null; actions?: React.ReactNode; career?: boolean }) {
   const done = passed(sub.human_score ?? sub.score);
   return (
     <>
@@ -416,7 +416,7 @@ function ReportBody({ sub, rubric, sim, skill, actions, career }: { sub: any; ru
                   <span className="lab-mono lab-cap">操作回放 · 对照专家</span>
                   {typeof sub.match === 'number' && <span className="lab-mono" style={{ fontSize: 13, fontWeight: 800, color: 'var(--v)', letterSpacing: 0 }}>吻合度 {sub.match}%</span>}
                 </div>
-                <TraceCompare sim={sim} trace={sub.trace} expertTrace={skill?.expert_trace} expertName={skill?.expert_name} />
+                <TraceCompare sim={sim} trace={sub.trace} expertTrace={expert !== undefined ? expert : skill?.expert_trace} expertName={skill?.expert_name} />
               </div>
               {sub.trace.final && <div className="lab-glass" style={{ padding: 18, marginTop: 14 }}><div className="lab-mono lab-cap" style={{ marginBottom: 8 }}>最后的结论</div><div className="lab-pre">{sub.trace.final}</div></div>}
             </> : (
@@ -699,7 +699,7 @@ function castOf(space: any, sim: Sim | null) {
     // 多段的空间停在「一天」页让人挑段，不自动开演
     if (taughtOnce.current || answering || !space || (space.chapters || []).length > 1) return;
     const ch = (space.chapters || []).find((c: any) => c.id && c.id === chParam) || (space.chapters || [])[0];
-    const trace = (ch?.expert_trace && Object.keys(ch.expert_trace).length ? ch.expert_trace : null) || space.skill?.expert_trace;
+    const trace = fitTrace(ch?.sim?.steps?.length ? ch.sim : space.sim, (ch?.expert_trace && Object.keys(ch.expert_trace).length ? ch.expert_trace : null) || space.skill?.expert_trace);
     if ((ch?.sim?.steps?.length || space.sim?.steps?.length) && trace) { taughtOnce.current = true; setDemo(trace); setAnswering(true); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, space, chParam]);
@@ -723,7 +723,8 @@ function castOf(space: any, sim: Sim | null) {
   const chapters: any[] = space?.chapters || [];
   const chapter = chapters.find(c => c.id && c.id === chParam) || chapters[0] || null;
   const sim: Sim | null = chapter?.sim?.steps?.length ? chapter.sim : (space?.sim?.steps?.length ? space.sim : null);
-  const chapterTrace = (chapter?.expert_trace && Object.keys(chapter.expert_trace).length ? chapter.expert_trace : null) || skill?.expert_trace || null;
+  // 按当前题型整理过的参考做法（章节改过题型时，旧格式那步当作没有，免得示范 / 报告整页崩）
+  const chapterTrace = fitTrace(sim, (chapter?.expert_trace && Object.keys(chapter.expert_trace).length ? chapter.expert_trace : null) || skill?.expert_trace || null);
   // 多段的空间：考 / 教都进「一天」页（左时间轴、右整段内容）
   // 考 / 教 / 你教我都先落在「一天」页（只有一段的老空间也一样，时间轴上就一段）；没有操作台的纯文字老空间走老版
   const { map: nicks, setNickname } = useNicknames();
@@ -1160,7 +1161,7 @@ function castOf(space: any, sim: Sim | null) {
               <div className="lab-game-vignette" />
               <div className="lab-game-mask">
                 <div className="lab-game-modal lab-in" style={{ width: 'min(100%, 980px)' }}>
-                  <ReportBody sub={stageReport} rubric={chapterRubric} sim={sim} skill={skill} career={formOf(space?.jd_snapshot) === 'career'} actions={
+                  <ReportBody sub={stageReport} rubric={chapterRubric} sim={sim} skill={skill} expert={chapterTrace} career={formOf(space?.jd_snapshot) === 'career'} actions={
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button className="lab-btn ghost sm" onClick={() => { setStageReport(null); setRunKey(k => k + 1); }}>再走一遍</button>
                       <button className="lab-btn ghost sm" onClick={() => window.open(`/lab/cert/${stageReport.id}`, '_blank')}>查看成绩单</button>
@@ -1559,7 +1560,7 @@ function castOf(space: any, sim: Sim | null) {
       <Drawer open={!!openSub} onClose={() => setOpenSub(null)} size={Math.min(760, typeof window !== 'undefined' ? window.innerWidth : 760)} title={null} closable={false} styles={{ body: { padding: 0, background: '#f5f6ff' } }}>
         {openSub && (
           <div className="lab" style={{ minHeight: '100%', padding: 22 }}>
-            <ReportBody sub={openSub} rubric={chapterRubric} sim={sim} skill={skill} career={formOf(space?.jd_snapshot) === 'career'} actions={<div style={{ display: 'flex', gap: 8 }}>{openSub.candidate_type !== 'ai' && <button className="lab-btn sm" onClick={() => window.open(`/lab/cert/${openSub.id}`, '_blank')}>查看成绩单</button>}<button className="lab-btn ghost sm" onClick={() => setOpenSub(null)}>关闭</button></div>} />
+            <ReportBody sub={openSub} rubric={chapterRubric} sim={sim} skill={skill} expert={chapterTrace} career={formOf(space?.jd_snapshot) === 'career'} actions={<div style={{ display: 'flex', gap: 8 }}>{openSub.candidate_type !== 'ai' && <button className="lab-btn sm" onClick={() => window.open(`/lab/cert/${openSub.id}`, '_blank')}>查看成绩单</button>}<button className="lab-btn ghost sm" onClick={() => setOpenSub(null)}>关闭</button></div>} />
           </div>
         )}
       </Drawer>
