@@ -148,7 +148,7 @@ export const CLAIMS: Claim[] = [
     id: 'BS-CL-0001', page: 'id', title: '本事 · ATA 认证签发', issuer: 'ata',
     statement: '高二那年为韩梅梅签发本事（ATA 认证）。档案归本人所有，本人授权后场景平台才可查看；从高中到职场一直用这一本。',
     issuedAt: '2019.03.16', validUntil: '2029.03.15 · 到期换本，签章随人带走', level: 'ata', status: 'valid',
-    method: '本人证件 + 活体实名核验后，由 ATA 签发本事。各场景平台来看、来盖章；鉴真和画像由平方创想提供支持。',
+    method: '本人证件 + 活体实名核验后开通本事：ATA 牵头搭起生态、提供底座，考试、比赛、课程、岗位体验、企业真活由各个平台认证、盖章；鉴真和画像由平方创想提供支持。',
     evidence: [
       { label: '实名核验', detail: '本人证件 + 活体比对通过', ok: true },
       { label: '本人同意书', detail: '领取时本人和监护人签署；数据归本人，默认不公开，按页授权、可随时撤回', ok: true },
