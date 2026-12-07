@@ -408,17 +408,29 @@ export function Cover({ owner, hint, className, look }: { owner?: string; hint?:
   // 2026-12-07 主人：已经脱离护照的概念了——纯净饱和的纯色封面、主人定稿的「本事」字标、一句「向世界亮出你的本事」
   const dark = lk?.cover === 'brown';   // 阳光黄上用深色字
   const fg = dark ? '#1E1B2E' : '#FFFFFF';
+  const id = sid(useId());
+  // 2026-12-07 主人第二轮：本子上的字标不用那么大，一个小小的标放右上角；封面一定做好看——
+  // 海报式：纯色底 + 大圆 + 点阵 + 闪光星，左下大字「向世界 / 亮出你的本事」，右侧一枚圆形贴纸（ATA 认证 · 本人持有）
   return (
-    <div className={`tp-cover bs-cover${dark ? ' bs-dark' : ''} ${className || ''}`}>
+    <div className={`tp-cover bs-cover bs-cover2${dark ? ' bs-dark' : ''} ${className || ''}`}>
       {lk && lk.pattern !== 'plain' && <CoverPat kind={lk.pattern} />}
-      <i className="bs-blob b1" /><i className="bs-blob b2" /><i className="bs-blob b3" /><i className="bs-dot d1" /><i className="bs-dot d2" />
+      <i className="bs-blob b1" /><i className="bs-blob b3" /><i className="bs-grid" />
+      <svg className="bs-spark s1" viewBox="-10 -10 20 20" aria-hidden><path d="M0-10C1 -3 3 -1 10 0C3 1 1 3 0 10C-1 3 -3 1 -10 0C-3 -1 -1 -3 0 -10Z" /></svg>
+      <svg className="bs-spark s2" viewBox="-10 -10 20 20" aria-hidden><path d="M0-10C1 -3 3 -1 10 0C3 1 1 3 0 10C-1 3 -3 1 -10 0C-3 -1 -1 -3 0 -10Z" /></svg>
+      <svg className="bs-badge" viewBox="-50 -50 100 100" aria-hidden>
+        <defs><path id={`${id}r`} d="M0,-36A36,36 0 1,1 -0.01,-36" /></defs>
+        <circle r="48" className="bg" /><circle r="27" className="in" />
+        <text className="ring"><textPath href={`#${id}r`}>ATA CERTIFIED · 本人持有 · 一本都是真事 ·</textPath></text>
+        <path className="ck" d="M-11 1L-3 9L12 -8" />
+      </svg>
       <div className="bs-cv">
-        <div className="bs-cv-top"><span>BENSHI</span><span>ATA 认证</span></div>
-        <BenLogo color={fg} className="bs-cv-logo" />
-        <div className="bs-cv-slogan">向世界<br />亮出你的本事</div>
+        <div className="bs-cv-top"><span className="bs-cv-tag">BENSHI · ATA 认证</span><BenLogo color={fg} className="bs-cv-mark" /></div>
+        <div className="bs-cv-slogan"><span>向世界</span><b>亮出你的<em>本事</em></b></div>
         {lk?.motto && <div className="bs-cv-motto">「{lk.motto}」</div>}
-        {owner && <div className="bs-cv-owner">{owner}</div>}
-        {hint && <div className="bs-cv-hint">{hint}</div>}
+        <div className="bs-cv-foot">
+          {owner && <div className="bs-cv-owner">{owner}</div>}
+          {hint && <div className="bs-cv-hint">{hint}</div>}
+        </div>
       </div>
     </div>
   );

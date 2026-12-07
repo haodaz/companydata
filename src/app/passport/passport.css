@@ -895,3 +895,40 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .bs-cv { text-align: left; }
 .bs-cv-logo { filter: none; }
 .bs-dot.d2 { right: 14cqw; top: 112cqw; }
+
+/* ======== 本事封面第二版（2026-12-07 晚）：小字标右上角 + 海报式大字 + 圆形贴纸 ======== */
+.bs-cover2 .bs-blob.b1 { width: 92cqw; height: 92cqw; right: -38cqw; top: -30cqw; border-radius: 50%; background: var(--cv2); }
+.bs-cover2 .bs-blob.b3 { width: 56cqw; height: 56cqw; right: -18cqw; bottom: -22cqw; border-radius: 50%; background: #FFC83D; }
+.bs-cover2.bs-dark .bs-blob.b3 { background: #FF7FA8; }
+.bs-cover2 .bs-grid { position: absolute; left: 8cqw; top: 30cqw; width: 30cqw; height: 18cqw; pointer-events: none; opacity: .38;
+  background-image: radial-gradient(circle, currentColor 0.7cqw, transparent 0.8cqw); background-size: 4.4cqw 4.4cqw; }
+.bs-cover2 .bs-spark { position: absolute; pointer-events: none; }
+.bs-cover2 .bs-spark path { fill: #FFC83D; }
+.bs-cover2 .bs-spark.s1 { width: 11cqw; left: 50cqw; top: 26cqw; transform: rotate(8deg); }
+.bs-cover2 .bs-spark.s2 { width: 6cqw; left: 66cqw; top: 40cqw; }
+.bs-cover2 .bs-spark.s2 path { fill: #fff; }
+.bs-cover2.bs-dark .bs-spark.s1 path { fill: #E0484A; }
+.bs-cover2.bs-dark .bs-spark.s2 path { fill: #1E1B2E; }
+.bs-cover2 .bs-badge { position: absolute; width: 33cqw; right: 6cqw; top: 50cqw; transform: rotate(-12deg); pointer-events: none; animation: bs-badge-spin 24s linear infinite; }
+.bs-cover2 .bs-badge .bg { fill: #fff; }
+.bs-cover2 .bs-badge .in { fill: var(--cv1, #E0484A); }
+.bs-cover2 .bs-badge .ring { font-family: var(--sans); font-size: 8.6px; font-weight: 900; letter-spacing: .6px; fill: #1E1B2E; }
+.bs-cover2 .bs-badge .ck { fill: none; stroke: #fff; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.bs-cover2.bs-dark .bs-badge .bg { fill: #1E1B2E; }
+.bs-cover2.bs-dark .bs-badge .ring { fill: #FFC83D; }
+.bs-cover2.bs-dark .bs-badge .in { fill: #E0484A; }
+@keyframes bs-badge-spin { to { transform: rotate(348deg); } }
+@media (prefers-reduced-motion: reduce) { .bs-cover2 .bs-badge { animation: none; } }
+.bs-cover2 .bs-cv { inset: 8cqw 8cqw 8cqw; }
+.bs-cover2 .bs-cv-top { align-items: center; letter-spacing: 0; opacity: 1; }
+.bs-cover2 .bs-cv-tag { font-size: 2.7cqw; font-weight: 900; letter-spacing: .26em; opacity: .92; }
+.bs-cover2 .bs-cv-mark { width: 17cqw; height: auto; display: block; }
+.bs-cover2 .bs-cv-slogan { margin-top: auto; display: flex; flex-direction: column; line-height: 1.08; letter-spacing: 0; }
+.bs-cover2 .bs-cv-slogan span { font-size: 9cqw; font-weight: 900; }
+.bs-cover2 .bs-cv-slogan b { font-size: 12.4cqw; font-weight: 900; white-space: nowrap; }
+.bs-cover2 .bs-cv-slogan em { font-style: normal; color: #FFC83D; }
+.bs-cover2.bs-dark .bs-cv-slogan em { color: #E0484A; }
+.bs-cover2 .bs-cv-motto { margin-top: 2.6cqw; font-size: 3.8cqw; }
+.bs-cover2 .bs-cv-foot { margin-top: 6cqw; display: flex; flex-direction: column; align-items: flex-start; gap: 2.6cqw; }
+.bs-cover2 .bs-cv-owner { margin-top: 0; }
+.bs-cover2 .bs-cv-hint { margin-top: 0; }

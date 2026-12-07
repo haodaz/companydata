@@ -38,8 +38,8 @@ const poly = pts => pts.map(p => p.join(',')).join(' ');
 // 红框（不动）：上边、右边、下边，加上左边被 T 隔开的上下两截
 el('path', { fill: RED, d: 'M196 0H668V422H196V338H224V394H640V28H224V84H196Z' });
 // T 的一横、一竖（不动，也是「本」的一横一竖）
-el('rect', { fill: RED, x: 115, y: 110, width: 190, height: 28 });
-el('rect', { fill: RED, x: 196, y: 138, width: 28, height: 174 });
+el('rect', { fill: RED, x: 115, y: 138, width: 190, height: 28 });
+el('rect', { fill: RED, x: 196, y: 166, width: 28, height: 146 });
 
 // 两个 A：平头、胖，中间一个三角形的空，脚下一个口（evenodd 把空挖出来）
 const A_OUT = [[64, 110], [108, 110], [172, 312], [140, 312], [124.8, 264], [47.2, 264], [32, 312], [0, 312]];
@@ -51,9 +51,10 @@ const A_CX = 86, AXIS = 210, L_X0 = -20, R_X0 = 268;          // A 的中线；�
 
 // 「本」的撇、捺、短横（12-07 第二版：笔画 28，本和事一样高）
 const ben = el('g', { opacity: 0 });
-el('polygon', { fill: RED, points: poly([[195, 138], [227, 138], [140, 297], [116, 283]]) }, ben);
-el('polygon', { fill: RED, points: poly([[225, 138], [193, 138], [280, 297], [304, 283]]) }, ben);
-el('rect', { fill: RED, x: 158, y: 248, width: 104, height: 28 }, ben);
+el('polygon', { fill: RED, points: poly([[191, 166], [229, 166], [138, 262], [118, 242]]) }, ben);
+el('polygon', { fill: RED, points: poly([[229, 166], [191, 166], [282, 262], [302, 242]]) }, ben);
+el('rect', { fill: RED, x: 162, y: 266, width: 96, height: 28 }, ben);
+el('rect', { fill: RED, x: 196, y: 110, width: 28, height: 28 }, ben);   // 竖出头（木字头）
 
 // 「事」：框里，本出来以后浮现
 const shi = el('text', { x: 474, y: 290, 'text-anchor': 'middle', 'font-size': 219, 'font-weight': 600, fill: RED, opacity: 0,
@@ -76,7 +77,7 @@ function draw(t) {
   else { const b = ease((t - t4) / T.back); m = 1 - b; s = 1 - clamp(b * 2); }
   // 两个 A 往中轴汇、缩一点、淡掉（简单表示，不变形）
   const k = lerp(1, .78, m), fade = 1 - clamp((m - .35) / .55);
-  const at = x0 => { const cx = lerp(x0 + A_CX, AXIS, m); return `translate(${cx} 211) scale(${k}) translate(${-A_CX} -211)`; };
+  const at = x0 => { const cx = lerp(x0 + A_CX, AXIS, m); return `translate(${cx} 225) scale(${k} ${k * .861}) translate(${-A_CX} -211)`; };
   aL.setAttribute('transform', at(L_X0)); aL.setAttribute('opacity', fade);
   aR.setAttribute('transform', at(R_X0)); aR.setAttribute('opacity', fade);
   // 本的撇捺和短横：后半段浮出来，从中间放开

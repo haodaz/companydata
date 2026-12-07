@@ -15,9 +15,10 @@ const FRAME = 'M196 0H668V422H196V338H224V394H640V28H224V84H196Z';
 const A_OUT = [[64, 110], [108, 110], [172, 312], [140, 312], [124.8, 264], [47.2, 264], [32, 312], [0, 312]];
 const A_HOLE = [[55.4, 238], [116.6, 238], [86, 142]];
 const A_D = `M${A_OUT.map(p => p.join(' ')).join('L')}Z M${A_HOLE.map(p => p.join(' ')).join('L')}Z`;
-const PIE = { l: '195,138 227,138 140,297 116,283', r: '225,138 193,138 280,297 304,283' };
+const PIE = { l: '191,166 229,166 138,262 118,242', r: '229,166 191,166 282,262 302,242' };
 const SANS = '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif';
-const T = { bar: { x: 115, y: 110, w: 190, h: 28 }, stem: { x: 196, y: 138, w: 28, h: 174 }, short: { x: 158, y: 248, w: 104, h: 28 } };
+/* 第三版（主人：本看起来太不像本）：竖出头（木字头）、撇捺从横下张开、底下短横单独一笔 */
+const T = { bar: { x: 115, y: 138, w: 190, h: 28 }, stem: { x: 196, y: 166, w: 28, h: 146 }, nub: { x: 196, y: 110, w: 28, h: 28 }, short: { x: 162, y: 266, w: 96, h: 28 } };
 const SHI = { x: 474, y: 290, size: 219 };
 
 function Ben({ color, shi = 1, ben = 1 }: { color: string; shi?: number; ben?: number }) {
@@ -26,7 +27,7 @@ function Ben({ color, shi = 1, ben = 1 }: { color: string; shi?: number; ben?: n
       <path d={FRAME} fill={color} />
       <rect x={T.bar.x} y={T.bar.y} width={T.bar.w} height={T.bar.h} fill={color} />
       <rect x={T.stem.x} y={T.stem.y} width={T.stem.w} height={T.stem.h} fill={color} />
-      <g opacity={ben}><polygon points={PIE.l} fill={color} /><polygon points={PIE.r} fill={color} /><rect x={T.short.x} y={T.short.y} width={T.short.w} height={T.short.h} fill={color} /></g>
+      <g opacity={ben}><rect x={T.nub.x} y={T.nub.y} width={T.nub.w} height={T.nub.h} fill={color} /><polygon points={PIE.l} fill={color} /><polygon points={PIE.r} fill={color} /><rect x={T.short.x} y={T.short.y} width={T.short.w} height={T.short.h} fill={color} /></g>
       <text x={SHI.x} y={SHI.y} textAnchor="middle" fontSize={SHI.size} fontWeight={600} fill={color} opacity={shi} fontFamily={SANS}>事</text>
     </>
   );
@@ -60,7 +61,7 @@ export function AtaBen({ color = BEN_RED, className, style, loop = false }: { co
   const s = t < 1.8 ? 0 : t < 2.4 ? ease((t - 1.8) / .6) : t < 4.9 ? 1 : 1 - cl((t - 4.9) / .35);
   const k = 1 - .22 * m, fade = 1 - cl((m - .35) / .55), b = cl((m - .45) / .55);
   // 两个 A：左 A 往左让 20、右 A 和左 A 关于本的中轴（x=210）对称；汇到中轴、缩小、淡掉
-  const at = (off: number) => `translate(${86 + off + (210 - 86 - off) * m} 211) scale(${k}) translate(-86 -211)`;
+  const at = (off: number) => `translate(${86 + off + (210 - 86 - off) * m} 225) scale(${k} ${k * .861}) translate(-86 -211)`;   // A 压到和 T 一样高（138–312）
   return (
     <svg viewBox="-24 -4 696 430" className={className} style={style} role="img" aria-label="ATA 变成「本事」">
       <path d={FRAME} fill={color} />
@@ -69,6 +70,7 @@ export function AtaBen({ color = BEN_RED, className, style, loop = false }: { co
       <path d={A_D} fillRule="evenodd" fill={color} transform={at(-20)} opacity={fade} />
       <path d={A_D} fillRule="evenodd" fill={color} transform={at(268)} opacity={fade} />
       <g opacity={b} transform={`translate(210 225) scale(${.86 + .14 * b}) translate(-210 -225)`}>
+        <rect x={T.nub.x} y={T.nub.y} width={T.nub.w} height={T.nub.h} fill={color} />
         <polygon points={PIE.l} fill={color} /><polygon points={PIE.r} fill={color} /><rect x={T.short.x} y={T.short.y} width={T.short.w} height={T.short.h} fill={color} />
       </g>
       <text x={SHI.x} y={SHI.y} textAnchor="middle" fontSize={SHI.size} fontWeight={600} fill={color} opacity={s} fontFamily={SANS} transform={`translate(${18 * (1 - s)} 0)`}>事</text>
