@@ -71,6 +71,12 @@ export function applyCastArt(sim: Sim, cast: CastMember[], coverCast?: string | 
   const npcs: Record<string, string> = { ...(sim.art?.npcs || {}) };
   const scenes: Record<string, string> = { ...(sim.art?.scenes || {}) };
   for (const m of cast) if (m.kind === 'person' && !m.is_self && m.asset?.url) npcs[m.name] = m.asset.url;
+  // 数字职人自己出场说话（「NOVA-96 指着屏幕对你说」）也要有脸：以前只给配角挂立绘，NOVA 说话时只剩一个「N」（12-07 军花：律师空间）
+  const selfUrl = castAvatar(cast), selfName = cast.find(m => m.is_self)?.name;
+  if (selfUrl) {
+    if (selfName && !npcs[selfName]) npcs[selfName] = selfUrl;
+    for (const st of sim.steps as any[]) { const w = st.scene?.who; if (w && !npcs[w] && (w === selfName || /^NOVA[-‐－\s]?\d+$/i.test(w))) npcs[w] = selfUrl; }
+  }
   const places = new Map(cast.filter(m => m.kind === 'place' && m.asset?.url).map(m => [m.id, m.asset!.url!]));
   const steps = (sim.steps as any[]).map(s => {
     if (!s.place || !places.has(s.place)) return s;
@@ -91,10 +97,12 @@ export function applyCastArt(sim: Sim, cast: CastMember[], coverCast?: string | 
  * 编号后面紧跟着就是这个名字的（P01林工）只去掉编号；查不到的 P/S/T 编号原样留着（可能是真的刀具号 T05），查不到的临时编号 N1 去掉。
  */
 const REF_RE = /(?<![A-Za-z0-9])([PST]\d{2}|N\d{1,2})(?![A-Za-z0-9])(\s*)/g;
+/** 编号去掉后留下的空括号（「编导老张（P02）」→「编导老张（）」，12-07 军花）：全角的一律去掉；半角的只在中文后面去（代码里的 init() 不动） */
+export const dropEmptyBrackets = (t: string) => t.replace(/\s*（\s*）/g, '').replace(/(?<=[\u4e00-\u9fff])\s*\(\s*\)/g, '');
 export function decodeCastRefs(text: string, lookup: (code: string) => string | null | undefined): string {
   if (!text || !REF_RE.test(text)) return text;
   REF_RE.lastIndex = 0;
-  return text.replace(REF_RE, (m: string, code: string, sp: string, at: number, whole: string) => {
+  return dropEmptyBrackets(text.replace(REF_RE, (m: string, code: string, sp: string, at: number, whole: string) => {
     // 工位的场景名带「工位：」前缀，放进句子里去掉
     const name = lookup(code)?.replace(/^工位[：:]\s*/, '');
     if (!name) return code.startsWith('N') ? '' : m;
@@ -102,7 +110,7 @@ export function decodeCastRefs(text: string, lookup: (code: string) => string | 
     const before = whole.slice(0, at).replace(/[\s（(「]*$/, ''), head = name.split(/\s*[&＆、和与]\s*/)[0];
     if (whole.slice(at + m.length).startsWith(name) || before.endsWith(name) || (head && before.endsWith(head))) return '';
     return name + sp;
-  });
+  }));
 }
 
 /** 一章里给人看的文字字段统一过一遍（scene.who / place / props 是关联字段，不动） */
