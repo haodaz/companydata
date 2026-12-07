@@ -3,29 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATA → 本</title>
+<title>ATA → 本事</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#fff}
   body{display:grid;place-items:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
-  .stage{width:min(80vmin,420px);aspect-ratio:360/240}
+  .stage{width:min(86vmin,480px);aspect-ratio:420/250}
   svg{width:100%;height:100%;display:block}
   .cap{margin-top:10px;text-align:center;color:#8a8fa6;font-size:13px;letter-spacing:.3em}
 </style>
 </head>
 <body>
 <div>
-  <div class="stage"><svg id="s" viewBox="0 0 360 240" aria-label="ATA 合成「本」"></svg></div>
+  <div class="stage"><svg id="s" viewBox="0 0 420 250" aria-label="ATA 合成「本事」"></svg></div>
   <div class="cap" id="cap">A T A</div>
 </div>
 <script>
 /*
- * ATA 三个字母合成「本」（2026-12-07 主人第二版）：
- *   用 ATA 带红框的造型：红框的左边就是 T 的那一竖，第一个 A 在框外左边，第二个 A 在框里右边；
- *   两个 A 不倾斜，只左右平移，收到中轴（红框左边那条线）上重叠成一个 A；
- *   A 的两条腿就是「本」的撇和捺，A 的横杠就是下面那一短横，T 的一横是「本」的一横，
- *   「本」中间那一竖就是红框的左边——它本来就从框顶通到框底，T 不用再上下伸长。
- * ?t=秒 定格（录屏用），?loop=0 只播一次。
+ * ATA 合成「本事」（2026-12-07 主人第三版）：
+ *   ATA 带红框的造型，字扁一点胖一点；红框左边那条线单独成为 T 的一竖（上下和框断开），也就是「本」那一竖；
+ *   两个 A 不倾斜，只平移到中轴上重叠：两条腿是撇和捺，横杠是下面那一短横；T 的一横放宽成「本」的一横；
+ *   「本」出来以后，框里右边浮现一个「事」。?t=秒 定格（录屏用），?loop=0 只播一次。
  */
 const RED = '#D80C18';
 const q = new URLSearchParams(location.search);
@@ -33,46 +31,55 @@ const FIX = q.has('t') ? parseFloat(q.get('t')) : null;
 const LOOP = q.get('loop') !== '0';
 const NS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('s');
-const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); svg.appendChild(e); return e; };
+const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); parent.appendChild(e); return e; };
 
-// 几何：中轴 = 红框左边 x=110；字身从 y=62（顶）到 y=190（脚）
-const AXIS = 150, TOP = 62, FOOT = 190;
-const FW = 17;                                   // 红框的线宽（也是「本」那一竖的粗细）
-el('rect', { x: AXIS, y: 22, width: 180, height: 196, fill: 'none', stroke: RED, 'stroke-width': FW });
+// 几何：中轴 x=150；字身 y=78（顶）到 y=184（脚），扁一点
+const AXIS = 150, TOP = 78, FOOT = 184;
+const FW = 24;                                   // 红框和那一竖的粗细
+const FX1 = 398, FY0 = 26, FY1 = 226, GAP = 30;  // 框的右边、上下边；左边留出缺口（和那一竖断开）
+const frame = `M${AXIS + GAP} ${FY0}H${FX1}V${FY1}H${AXIS + GAP}`;
+el('path', { d: frame, fill: 'none', stroke: RED, 'stroke-width': FW, 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter' });
+// 那一竖：T 的竖 / 本的竖，比字身上下各长出一截
+el('rect', { x: AXIS - FW / 2, y: TOP - 34, width: FW, height: FOOT - TOP + 34 + 26, fill: RED });
 
 /** 一个 A：平头、两腿等粗、不倾斜（整体平移）；cx 是中线 */
-const D = 52, W = 17, WT = 17;                   // 脚到中线的距离、腿粗、顶宽
+const D = 66, W = 23, WT = 24;                   // 脚到中线的距离、腿粗、顶宽：扁一点胖一点
 const notchY = FOOT - (D - W) * (FOOT - TOP) / (D - WT / 2);
-function aPath(cx) {
-  return `M${cx - WT / 2} ${TOP}H${cx + WT / 2}L${cx + D} ${FOOT}H${cx + D - W}L${cx} ${notchY}L${cx - D + W} ${FOOT}H${cx - D}Z`;
-}
-const BAR = { y: 144, h: 16, half: 33 };          // A 的横杠 → 本的短横
-const aL = { path: el('path', { fill: RED }), bar: el('rect', { fill: RED, height: BAR.h, y: BAR.y }) };
-const aR = { path: el('path', { fill: RED }), bar: el('rect', { fill: RED, height: BAR.h, y: BAR.y }) };
-// T 的一横 → 本的一横（合成时两头略放宽）
-const tBar = el('rect', { fill: RED, y: TOP - 9, height: 18 });
+const aPath = cx => `M${cx - WT / 2} ${TOP}H${cx + WT / 2}L${cx + D} ${FOOT}H${cx + D - W}L${cx} ${notchY}L${cx - D + W} ${FOOT}H${cx - D}Z`;
+const BAR = { y: 141, h: 22, half: 58 };          // A 的横杠 → 本的短横
+const mkA = () => ({ path: el('path', { fill: RED }), bar: el('rect', { fill: RED, height: BAR.h, y: BAR.y }) });
+const aL = mkA(), aR = mkA();
+const tBar = el('rect', { fill: RED, y: TOP - 12, height: 25 });   // T 的一横 → 本的一横
+// 「事」：本出来以后在框里右边浮现
+const shi = el('text', { x: AXIS + 150, y: 186, 'text-anchor': 'middle', 'font-size': 150, 'font-weight': 700, fill: RED, opacity: 0,
+  'font-family': '"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif' });
+shi.textContent = '事';
 
 const ease = x => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const clamp = x => Math.max(0, Math.min(1, x));
 const lerp = (a, b, t) => a + (b - a) * t;
-const START_L = 72, START_R = 232;                // ATA 时两个 A 的中线：一个在框外左边，一个在框里右边
-const T = { hold: .8, morph: 1.1, show: 1.7, back: .7 };
-const TOTAL = T.hold + T.morph + T.show + T.back;
+const START_L = 66, START_R = 252;               // ATA 时两个 A 的中线：一个在框外左边，一个在框里
+const T = { hold: .8, morph: 1.1, shi: .6, show: 1.8, back: .7 };
+const TOTAL = T.hold + T.morph + T.shi + T.show + T.back;
 
-function setA(a, cx, op) {
+function setA(a, cx, op, half) {
   a.path.setAttribute('d', aPath(cx)); a.path.setAttribute('opacity', op);
-  a.bar.setAttribute('x', cx - BAR.half); a.bar.setAttribute('width', BAR.half * 2); a.bar.setAttribute('opacity', op);
+  a.bar.setAttribute('x', cx - half); a.bar.setAttribute('width', half * 2); a.bar.setAttribute('opacity', op);
 }
 function draw(t) {
-  let m;
-  if (t < T.hold) m = 0;
-  else if (t < T.hold + T.morph) m = ease((t - T.hold) / T.morph);
-  else if (t < T.hold + T.morph + T.show) m = 1;
-  else m = 1 - ease((t - T.hold - T.morph - T.show) / T.back);
-  setA(aL, lerp(START_L, AXIS, m), 1);
-  setA(aR, lerp(START_R, AXIS, m), 1 - clamp((m - .9) / .1));   // 重叠以后右边那个收掉
-  const half = lerp(38, 62, m);                                  // T 一横：40 → 58，像「本」那一横的长度
+  let m, s;   // m：ATA → 本；s：「事」浮现
+  const t1 = T.hold, t2 = t1 + T.morph, t3 = t2 + T.shi, t4 = t3 + T.show;
+  if (t < t1) { m = 0; s = 0; }
+  else if (t < t2) { m = ease((t - t1) / T.morph); s = 0; }
+  else if (t < t3) { m = 1; s = ease((t - t2) / T.shi); }
+  else if (t < t4) { m = 1; s = 1; }
+  else { const b = ease((t - t4) / T.back); m = 1 - b; s = 1 - clamp(b * 2); }
+  const bh = lerp(34, BAR.half, m);                              // A 的横杠：收在两腿之间 → 伸长成「本」的短横
+  setA(aL, lerp(START_L, AXIS, m), 1, bh);
+  setA(aR, lerp(START_R, AXIS, m), 1 - clamp((m - .9) / .1), bh);   // 重叠以后右边那个收掉
+  const half = lerp(46, 70, m);                                  // T 一横放宽成「本」的一横
   tBar.setAttribute('x', AXIS - half); tBar.setAttribute('width', half * 2);
+  shi.setAttribute('opacity', s); shi.setAttribute('transform', `translate(${lerp(14, 0, s)} 0)`);
   document.getElementById('cap').textContent = m > .5 ? '本 事' : 'A T A';
 }
 if (FIX != null) draw(FIX);
@@ -80,9 +87,9 @@ else {
   const t0 = performance.now();
   const tick = now => {
     let t = (now - t0) / 1000;
-    if (LOOP) t %= TOTAL; else t = Math.min(t, T.hold + T.morph + T.show);
+    if (LOOP) t %= TOTAL; else t = Math.min(t, TOTAL - T.back);
     draw(t);
-    if (LOOP || t < T.hold + T.morph + T.show) requestAnimationFrame(tick);
+    if (LOOP || t < TOTAL - T.back) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
