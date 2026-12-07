@@ -9,11 +9,11 @@
 /* ---------- 基本类型 ---------- */
 export type Level = 'self' | 'vs' | 'platform' | 'enterprise' | 'ata';
 export type Status = 'valid' | 'declared' | 'pending' | 'review' | 'expired' | 'revoked';
-export type IssuerId = 'joint' | 'ata' | 'vs' | 'baiye' | 'platform' | 'enterprise' | 'employer' | 'intern' | 'self';
+export type IssuerId = 'joint' | 'ata' | 'vs' | 'baiye' | 'campus' | 'platform' | 'enterprise' | 'employer' | 'intern' | 'self';
 export type PageId = 'id' | 'self' | 'verify' | 'ata' | 'exp' | 'work' | 'employ' | 'strength' | 'entries' | 'access';
 export type StampShape = 'round' | 'rect' | 'oval' | 'tag' | 'cham';
 export type StampIcon = 'plane' | 'star' | 'pen' | 'book' | 'check' | 'chip' | 'case' | 'ata' | 'eye' | 'lock';
-export type VisaTheme = 'vs' | 'ata' | 'baiye' | 'work' | 'employ' | 'grant';
+export type VisaTheme = 'vs' | 'ata' | 'baiye' | 'saike' | 'work' | 'employ' | 'grant';
 
 export interface Evidence { label: string; detail: string; ok?: boolean | 'review' }
 export interface StampArt { shape: StampShape; top: string; bottom?: string; main: string; sub?: string; date?: string; icon: StampIcon; color: string }
@@ -42,6 +42,8 @@ export interface Claim {
   visa?: VisaArt;
   stamp?: StampArt;
   demo?: boolean;        // 演示签章库里盖进来的：护照和抽屉里都标「演示」，不是真实签发
+  link?: { label: string; href: string };   // 原证书（AI 百业证书页等）：抽屉里给一个「看原证书」
+  linked?: boolean;      // 从别的平台自动接进来的（本人在 AI 百业拿到的证书），不能在本事里删
   strength?: StrengthData;   // 长处与发展页（演示签章库）：前三项长处 + 分项 + 发展计划
 }
 export interface StrengthData { top: { name: string; why: string; v: string }[]; bars: { name: string; v: number; max: number }[]; plan: { until: string; steps: [string, string][] } }
@@ -84,6 +86,7 @@ export const ISSUERS: Record<IssuerId, { name: string; en: string }> = {
   ata: { name: 'ATA 全美在线', en: 'ATA INC. · 本事认证 · 考试与能力认证' },
   vs: { name: '平方创想 · 鉴真', en: 'VERIFIED BY VISIONSQUARE · 鉴真与画像支持' },
   baiye: { name: 'AI 百业', en: 'AI 百业 · 模拟岗位体验平台' },
+  campus: { name: '平方校园 · 赛课大厅', en: '平方校园 · 玩一场，学一课' },
   platform: { name: '场景平台', en: 'SCENE PLATFORM · 来看本事、给本事盖章' },
   enterprise: { name: '某连锁零售', en: '企业出题 · 经真活台确认' },
   employer: { name: '某食品企业', en: '在职单位 · 人力资源部回函' },

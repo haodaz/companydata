@@ -31,6 +31,24 @@ const D = (id: string) => id.replace(/^(TP|BS)-CL-/, '').slice(-6);
 const ev = (label: string, detail: string, ok: true | 'review' | false = true) => ({ label, detail, ok });
 const base = (id: string, page: PageId) => ({ id, page, demo: true as const, hash: `demo:${D(id).toLowerCase()}…${page}` });
 
+
+/** 赛课大厅的 13 场课（课名、学科、知识、能力照平方校园赛课大厅原样；最好成绩、结课日期、次数是演示值） */
+const SAIKE: Array<{ id: string; title: string; en: string; field: string; subjects: string[]; learn: string[]; skills: string[]; best: number; date: string; tries: number }> = [
+  { id: 'coffee', title: '豆到杯', en: 'BEAN TO CUP', field: '商科 · 供应链', subjects: ['经管'], learn: ['远期合同', '供应链', '谈判', '公平贸易'], skills: ['谈判和议价', '用合同对冲风险', '读市场和天气数据', '供应链全局判断'], best: 86, date: '2026.03.14', tries: 2 },
+  { id: 'bridge', title: '开桥日', en: 'OPENING DAY', field: '土木 · 结构', subjects: ['土木'], learn: ['受力和变形', '自振频率', '阻尼', '成本取舍'], skills: ['结构直觉', '成本和安全的取舍', '读懂审图意见', '用计算说服甲方'], best: 78, date: '2026.03.21', tries: 3 },
+  { id: 'line', title: '百日投产', en: 'RAMP-UP', field: '工业工程 · 机械', subjects: ['机械', '工业工程', '经管'], learn: ['瓶颈', '自动化取舍', '质量', '人和班次'], skills: ['找到瓶颈', '排产和人手调度', '速度和质量的取舍', '读产能数据'], best: 82, date: '2026.04.02', tries: 2 },
+  { id: 'blackbox', title: '黑匣子', en: 'BLACK BOX', field: '全工科 · 工程伦理', subjects: ['土木', '工程伦理'], learn: ['根本原因', '受力分析', '设计变更', '工程伦理'], skills: ['用证据推理', '追查根本原因', '访谈证人', '工程伦理判断'], best: 91, date: '2026.04.11', tries: 1 },
+  { id: 'grid', title: '寒潮七日', en: 'COLD WEEK', field: '电气 · 能源', subjects: ['电气'], learn: ['供需平衡', '电网频率', '连锁故障', '防寒准备'], skills: ['供需平衡', '提前做预案', '危机中排优先级', '向公众说明'], best: 74, date: '2026.04.25', tries: 3 },
+  { id: 'canal', title: '运河堵船', en: 'STUCK', field: '船舶 · 土木 · 物流', subjects: ['船舶海洋', '土木', '经管'], learn: ['浮力', '潮汐', '摩擦力', '供应链咽喉'], skills: ['物理量估算', '等待时机', '调度有限资源', '估算损失'], best: 80, date: '2026.05.09', tries: 2 },
+  { id: 'fortyfive', title: '45 分钟', en: '45 MINUTES', field: '计算机 · 软件工程', subjects: ['计算机', '经管'], learn: ['部署', '功能开关', '熔断', '无责复盘'], skills: ['故障排查', '果断止损', '压力下沟通', '无责复盘'], best: 88, date: '2026.05.16', tries: 2 },
+  { id: 'apollo', title: '三小时救命', en: 'LIFEBOAT', field: '航天 · 系统工程', subjects: ['航空航天', '机械'], learn: ['冗余设计', '消耗品预算', '接口标准', '即兴设计'], skills: ['系统思维', '消耗品预算', '用手头东西即兴设计', '团队分工'], best: 84, date: '2026.05.30', tries: 1 },
+  { id: 'stink', title: '大恶臭', en: 'THE GREAT STINK', field: '市政 · 环境', subjects: ['土木', '环境'], learn: ['证据和因果', '重力流', '管径和余量', '公共卫生'], skills: ['用证据找因果', '工程规划', '说服决策者', '权衡公共利益'], best: 76, date: '2026.06.13', tries: 2 },
+  { id: 'chips', title: '缺芯', en: 'CHIP CRUNCH', field: '供应链 · 电子', subjects: ['电子', '经管'], learn: ['安全库存', '交货期', '产能分配', '双源采购'], skills: ['库存规划', '供应商谈判', '优先级取舍', '分散风险'], best: 83, date: '2026.06.27', tries: 2 },
+  { id: 'units', title: '单位之差', en: 'LOST IN UNITS', field: '航天 · 软件', subjects: ['航空航天', '计算机'], learn: ['单位和量纲', '接口文件', '残差', '异常报告'], skills: ['量纲检查', '读残差图', '正式上报问题', '跨团队核对'], best: 90, date: '2026.07.11', tries: 1 },
+  { id: 'y2k', title: '千年虫', en: 'MIDNIGHT', field: '软件 · 项目管理', subjects: ['计算机', '经管'], learn: ['边界条件', '闰年规则', '窗口法', '测试和预案'], skills: ['风险分级', '设计测试', '项目排期', '应急预案'], best: 79, date: '2026.07.25', tries: 2 },
+  { id: 'bikes', title: '单车大战', en: 'BIKE WARS', field: '商科 · 运营', subjects: ['经管', '工业工程'], learn: ['单位经济', '折旧', '周转率', '押金是负债'], skills: ['单位经济测算', '定价', '运营调度', '现金和负债管理'], best: 85, date: '2026.08.08', tries: 3 },
+];
+
 export const DEMO_LIB: DemoOption[] = [
   /* ---------- 鉴真签 ---------- */
   {
@@ -153,6 +171,27 @@ export const DEMO_LIB: DemoOption[] = [
       visa: { theme: 'baiye', type: '体验签', typeEn: 'EXPERIENCE · ONE FULL DAY', no: `AI100-${D(id)}`, fields: [['HOLDER · 持有人', h.name], ['ROLE · 岗位', '产品经理'], ['BAND · 胜任度', '6.4 · 接近胜任'], ['SEGMENTS · 段落', '6 / 7 段'], ['ISSUED · 签发', '2026.07.30'], ['ENTRIES · 次数', '可再体验']], mrz: [mrz(`E<CHN${h.nameEn}<<PRODUCT<<MGR<<DEMO`), mrz(`AI100${D(id)}CHN<<BAND6<4<<SEG6OF7`)], issuerLine: 'AI 百业 · 模拟岗位', issuerEn: 'AI 百业 · EXPERIENCE' },
     }),
   },
+
+  /* ---------- 赛课签：平方校园 · 赛课大厅（2026-12-07 主人：赛课的结课证书也算进本事，长成本事的签，不搬原来的证书样子） ---------- */
+  ...SAIKE.map((g): DemoOption => ({
+    key: `saike-${g.id}`, page: 'exp', form: 'visa', label: `赛课签 · ${g.title}`, sub: `${g.field} · 结课 · 最好 ${g.best} 分`, level: 'vs', icon: 'book', color: '#0A6E73',
+    make: (h, id) => ({
+      ...base(id, 'exp'), title: `赛课签 · ${g.title}`, issuer: 'campus',
+      statement: `在平方校园赛课大厅打完「${g.title}」并结课，最好成绩 ${g.best} 分；练了${g.skills.slice(0, 2).join('、')}。（演示）`,
+      issuedAt: g.date, validUntil: '长期 · 可再打', level: 'vs', status: 'valid',
+      method: '单人模拟比赛：一件真实发生过的事换了名字，学生做决定，AI 扮演对手和同事；分数由规则引擎算，打完才揭晓原型。',
+      evidence: [ev('结课记录', `${g.date} 结课 · 打了 ${g.tries} 次 · 最好 ${g.best} 分`), ev('学到的知识', g.learn.join('、')), ev('练到的能力', g.skills.join('、'))],
+      scores: [{ name: '最好成绩', v: g.best, max: 100 }],
+      facts: [['学科', g.subjects.join(' · ')], ['方向', g.field]],
+      code: `DEMO-SK-${D(id)}`,
+      visa: {
+        theme: 'saike', type: '赛课签', typeEn: `COURSE CHALLENGE · ${g.en}`, no: `SK-${g.id.toUpperCase().slice(0, 5)}-${D(id)}`,
+        fields: [['HOLDER · 持有人', h.name], ['COURSE · 课程', g.title], ['FIELD · 学科', g.subjects.join(' · ')], ['BEST · 最好成绩', `${g.best} 分`], ['SKILLS · 练的能力', g.skills[0]], ['DONE · 结课', g.date]],
+        mrz: [mrz(`K<CHN${h.nameEn}<<${g.en.replace(/[^A-Z0-9]+/gi, '<').toUpperCase()}<<DEMO`), mrz(`SK${g.id.toUpperCase()}${D(id)}CHN<<BEST${g.best}<<TRY${g.tries}`)],
+        issuerLine: '平方校园 · 赛课大厅', issuerEn: 'VISIONSQUARE CAMPUS · PLAY ONE, LEARN ONE',
+      },
+    }),
+  })),
 
   /* ---------- 真活签 ---------- */
   {

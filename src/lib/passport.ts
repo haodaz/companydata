@@ -19,7 +19,8 @@ export async function requirePassportUser(req: Request): Promise<Response | null
 }
 import { DESTINATIONS, PAGES, type PageId, type Visibility } from '@/app/passport/data';
 import { toLook } from '@/app/passport/themes';
-import type { BookingDTO, GrantDTO, ItemDTO, OwnerBundle, PassportDTO, ShareBundle, ShareFail } from '@/app/passport/api-types';
+import type { BookingDTO, GrantDTO, ItemDTO, LinkedDTO, OwnerBundle, PassportDTO, ShareBundle, ShareFail } from '@/app/passport/api-types';
+import { PASS_SCORE, band as labBand, bandLevel, certNo } from '@/lib/lab-cert';
 
 export const AVATAR_BUCKET = 'passport-avatars';
 export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -124,7 +125,48 @@ export async function ownerBundle(user: SessionUser): Promise<OwnerBundle> {
     items: (items.data as ItemRow[]).map(itemDTO),
     grants: (grants.data as GrantRow[]).map(grantDTO),
     bookings: (bookings.data as BookingRow[]).map(bookingDTO),
+    linked: await labLinked(user).catch(() => []),
   };
+}
+
+/**
+ * AI 百业的证书接进本事（2026-12-07 主人）：本人登录账号在百业的作答（访客编号 u:<账号>），
+ * 按岗位归拢，每段取最好的一次；有一段 60 分以上（拿到证书）就算一张体验签。每段都过了就是「一天」的证书。
+ */
+export async function labLinked(user: SessionUser): Promise<LinkedDTO[]> {
+  const { data: subs } = await db.from('skill_submissions').select('id, task_id, chapter_id, score, submitted_at')
+    .eq('visitor_id', `u:${user.userId}`).eq('candidate_type', 'human').order('submitted_at', { ascending: false }).limit(300);
+  if (!subs?.length) return [];
+  const taskIds = [...new Set(subs.map(s => s.task_id))];
+  const [{ data: tasks }, { data: chs }] = await Promise.all([
+    db.from('skill_tasks').select('id, title, profile, jd_snapshot').in('id', taskIds),
+    db.from('lab_chapters').select('id, task_id, seq, title, status').in('task_id', taskIds).eq('status', 'published'),
+  ]);
+  const out: LinkedDTO[] = [];
+  for (const t of (tasks || []) as any[]) {
+    const chapters = ((chs || []) as any[]).filter(c => c.task_id === t.id).sort((a, b) => a.seq - b.seq);
+    const mine = subs.filter(s => s.task_id === t.id);
+    const list = (chapters.length ? chapters : [{ id: null, title: t.title }]).map((c: any, i: number) => {
+      const best = mine.filter(s => (c.id && s.chapter_id === c.id) || (i === 0 && !s.chapter_id)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
+      return { title: String(c.title || t.title), best: best && (best.score ?? 0) >= PASS_SCORE ? best : null };
+    });
+    const got = list.filter(c => c.best);
+    if (!got.length) continue;
+    const jd = t.jd_snapshot || {};
+    const bands = got.map(c => labBand(c.best!.score));
+    const avg = Math.round((bands.reduce((a, b) => a + b, 0) / bands.length) * 2) / 2;
+    const full = got.length === list.length;
+    const last = got.map(c => c.best!.submitted_at).sort().at(-1) || '';
+    out.push({
+      kind: 'baiye', taskId: String(t.id), role: String(t.profile?.role || jd.career?.profession || jd.title || t.title || 'AI 百业岗位'),
+      roleEn: String(jd.career?.profession_en || jd.title_en || ''),
+      done: got.length, total: list.length, full, band: avg, level: bandLevel(avg), date: last,
+      certNo: certNo(String(got[0].best!.id)),
+      href: full ? `/lab/cert/day?s=${got.map(c => c.best!.id).join(',')}` : `/lab/cert/${got[0].best!.id}`,
+      chapters: list.map(c => ({ title: c.title, band: c.best ? labBand(c.best.score) : null })),
+    });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** 写接口统一入口：没登录 401、角色不能用护照 403；能用就拿到（必要时新建的）护照 */

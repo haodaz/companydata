@@ -47,7 +47,9 @@ export interface GrantDTO {
   createdAt: string;
 }
 export interface BookingDTO { id: string; dest: string; slot: string; no: string; createdAt: string }
-export interface OwnerBundle { passport: PassportDTO; items: ItemDTO[]; grants: GrantDTO[]; bookings: BookingDTO[] }
+/** 从 AI 百业接进来的：本人拿到证书的岗位（每个岗位一条，取每段最好的一次） */
+export interface LinkedDTO { kind: 'baiye'; taskId: string; role: string; roleEn?: string; done: number; total: number; full: boolean; band: number; level: string; date: string; certNo: string; href: string; chapters: Array<{ title: string; band: number | null }> }
+export interface OwnerBundle { passport: PassportDTO; items: ItemDTO[]; grants: GrantDTO[]; bookings: BookingDTO[]; linked?: LinkedDTO[] }
 
 /** 分享页拿到的：只有被授权的页和必要字段；联系方式按可见范围 */
 export interface ShareBundle {

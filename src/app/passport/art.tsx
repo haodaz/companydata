@@ -124,6 +124,7 @@ export const VISA_THEMES: Record<VisaTheme, { c1: string; c2: string; ink: strin
   vs: { c1: '#F4F1FF', c2: '#DDD5FF', ink: '#4B3BD6', ink2: '#1E9FD6' },
   ata: { c1: '#FFF6F4', c2: '#F8D3CF', ink: '#B3121C', ink2: '#D99A2B' },
   baiye: { c1: '#FFF7EE', c2: '#FBD8BC', ink: '#B4532A', ink2: '#D99A2B' },
+  saike: { c1: '#EEF8F8', c2: '#CBEAE8', ink: '#0A6E73', ink2: '#F0603E' },
   work: { c1: '#EFFAF5', c2: '#CBEBDD', ink: '#0F7A62', ink2: '#1E9FD6' },
   employ: { c1: '#F1F5FA', c2: '#D2DFEC', ink: '#2E5E8C', ink2: '#B8892E' },
   grant: { c1: '#F3F5FB', c2: '#DCE1F1', ink: '#1D2450', ink2: '#6D5BFF' },
@@ -195,7 +196,7 @@ export function Visa({ v, avatar, qrText, className, style }: { v: VisaArt; avat
       </g>
     );
   })();
-  const micro = (v.theme === 'ata' || v.theme === 'grant' ? 'ATA·全美在线·' : v.theme === 'work' ? 'REALWORK·真活·' : v.theme === 'employ' ? 'EMPLOYER·雇主确认·' : v.theme === 'baiye' ? 'AIBAIYE·百业·' : 'VERIFIED·鉴真·').repeat(16);
+  const micro = (v.theme === 'ata' || v.theme === 'grant' ? 'ATA·全美在线·' : v.theme === 'work' ? 'REALWORK·真活·' : v.theme === 'employ' ? 'EMPLOYER·雇主确认·' : v.theme === 'baiye' ? 'AIBAIYE·百业·' : v.theme === 'saike' ? 'SAIKE·赛课·' : 'VERIFIED·鉴真·').repeat(16);
   return (
     <div ref={fxRef} className={`tp-visa ${className || ''}`} data-finish={fx} style={style}>
       <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={`${v.type} ${v.no}`}>

@@ -10,7 +10,7 @@ import { demoOption, type DemoItem } from './demo-lib';
 import { buildShareQuery, fmtDay, fmtTime, grantsWith, nowMs, useHydrated, useOwnerState, type AddKind, type AddedItem, type Booking, type ShareRec } from './lib';
 import type { Grant as GrantT } from './data';
 import { SHARE_SID } from './data';
-import type { BookingDTO, GrantDTO, ItemDTO, OwnerBundle, PassportDTO } from './api-types';
+import type { BookingDTO, GrantDTO, ItemDTO, LinkedDTO, OwnerBundle, PassportDTO } from './api-types';
 import { DEFAULT_LOOK, toLook, type Look } from './themes';
 
 export interface NewSelf { id: string; kind: AddKind; title: string; org: string; date: string; link?: string; verifyReq: boolean }
@@ -21,6 +21,7 @@ export interface Store {
   profile: Profile;
   added: AddedItem[];
   demos: DemoItem[];
+  linked: LinkedDTO[];   // 从 AI 百业接进来的证书（只读，不能在本事里删）
   grants: Grant[];
   bookings: Booking[];
   maxAdded: number;
@@ -61,7 +62,7 @@ export function useDemoStore(): Store {
   const grants = useMemo(() => [...state.shares.slice().reverse().map(s => shareToGrant(s, now)), ...grantsWith(state)], [state, now]);
   const ok = () => Promise.resolve();
   return {
-    kind: 'demo', holder: { ...DEMO_HOLDER, look: toLook(state.look || DEFAULT_LOOK) }, profile: state.profile, added: state.added, demos: state.demos || [], grants, bookings: state.bookings, maxAdded: MAX_ADDED, onboarded: true,
+    kind: 'demo', holder: { ...DEMO_HOLDER, look: toLook(state.look || DEFAULT_LOOK) }, profile: state.profile, added: state.added, demos: state.demos || [], linked: [], grants, bookings: state.bookings, maxAdded: MAX_ADDED, onboarded: true,
     addSelf: a => { const t = nowMs(); update(s => ({ ...s, added: [...s.added, { ...a, createdAt: fmtDay(t) }] })); return ok(); },
     addDemo: (key, id) => { const o = demoOption(key); if (!o) return Promise.reject(new Error('演示签章库里没有这一条')); update(s => ({ ...s, demos: [...(s.demos || []).filter(d => d.key !== key), { id, key, page: o.page, createdAt: fmtDay(nowMs()) }] })); return ok(); },
     removeItem: id => { update(s => ({ ...s, added: s.added.filter(x => x.id !== id), demos: (s.demos || []).filter(x => x.id !== id) })); return ok(); },
@@ -141,7 +142,7 @@ export function useRealStore(initial: OwnerBundle): Store {
   const replaceItem = (claimNo: string, it: ItemDTO) => setItems(cur => cur.map(x => (x.claimNo === claimNo ? it : x)));
 
   return {
-    kind: 'real', holder, profile, added, demos, grants, bookings, maxAdded: 8, onboarded: passport.onboarded,
+    kind: 'real', holder, profile, added, demos, linked: initial.linked || [], grants, bookings, maxAdded: 8, onboarded: passport.onboarded,
     addSelf: a => optimistic(
       () => { setItems(cur => [...cur, tempItem(a.id, { kind: a.kind, title: a.title, org: a.org, date: a.date, link: a.link || null, status: a.verifyReq ? 'review' : 'self' })]); return () => setItems(cur => cur.filter(x => x.claimNo !== a.id)); },
       async () => { const r = await call<{ item: ItemDTO }>('/api/passport/me/items', { method: 'POST', json: { source: 'self', claimNo: a.id, kind: a.kind, title: a.title, org: a.org, date: a.date, link: a.link, verify: a.verifyReq } }); replaceItem(a.id, r.item); },
@@ -212,7 +213,7 @@ export function usePreviewStore(initial: OwnerBundle): Store {
   const holder = useMemo(() => ({ ...holderFrom(p), photo }), [p, photo]);
   const ok = () => Promise.resolve();
   return {
-    kind: 'real', holder, profile: { nickname: p.nickname, avatar: p.avatarColor, bio: p.bio, visibility: p.visibility }, added, demos, grants, bookings, maxAdded: 8, onboarded: p.onboarded,
+    kind: 'real', holder, profile: { nickname: p.nickname, avatar: p.avatarColor, bio: p.bio, visibility: p.visibility }, added, demos, linked: [], grants, bookings, maxAdded: 8, onboarded: p.onboarded,
     addSelf: a => { setAdded(cur => [...cur, { ...a, createdAt: fmtDay(nowMs()) }]); return ok(); },
     addDemo: (key, id) => { const o = demoOption(key); if (!o) return Promise.reject(new Error('没有这一条')); setDemos(cur => [...cur, { id, key, page: o.page, createdAt: fmtDay(nowMs()) }]); return ok(); },
     removeItem: id => { setAdded(cur => cur.filter(x => x.id !== id)); setDemos(cur => cur.filter(x => x.id !== id)); return ok(); },

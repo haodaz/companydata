@@ -8,6 +8,7 @@
  * 能翻全部页；能加本人自述的经历 / 作品 / 证书（盖戳）；能从演示签章库贴别人签发的签（贴签）；能改个人信息、传证件照、定制封面和纸张；
  * 能去认证预约；能生成分享链接、看查看记录、撤回授权。第一次打开有领取仪式和几步引导。
  */
+import { linkedToClaim } from './linked';
 import React, { useMemo, useState } from 'react';
 import {
   AVATAR_COLORS, CLAIMS, DESTINATIONS, LEVELS, PAGES, VISIBILITY,
@@ -60,7 +61,8 @@ function OwnerView({ store }: { store: Store }) {
   const oops = (e: unknown) => say(`没存上：${(e as Error)?.message || '网络不太好'}，已撤回这一步`);
 
   const lite = useMemo(() => ({ name: holder.name, nameEn: mrzLite(holder) }), [holder]);
-  const demoClaims = useMemo(() => store.demos.map(d => demoToClaim(d, lite)).filter((c): c is Claim => !!c), [store.demos, lite]);
+  // 演示签章 + 从 AI 百业接进来的证书（真的，不标演示），一起排进各页
+  const demoClaims = useMemo(() => [...store.linked.map(l => linkedToClaim(l, lite)), ...store.demos.map(d => demoToClaim(d, lite)).filter((c): c is Claim => !!c)], [store.demos, store.linked, lite]);
   const claims = useMemo(() => {
     const base = holder.demo ? CLAIMS : [idClaimFor(holder)];
     const m = new Map([...base, ...store.added.map(addedToClaim), ...demoClaims].map(c => [c.id, c]));

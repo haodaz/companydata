@@ -195,6 +195,7 @@ export function ClaimDrawer({ c, avatar, onClose, actions, shareOrigin }: { c: C
               </div>
             </div>
             <VerifyBox c={c} />
+            {c.link && <a href={c.link.href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13.5, fontWeight: 700, color: '#4B3BD6' }}>{c.link.label} →</a>}
           </div>
           {actions && <div className="tp-sec" style={{ display: 'grid', gap: 8 }}>{actions(close)}</div>}
         </>
