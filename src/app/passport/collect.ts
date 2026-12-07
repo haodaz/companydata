@@ -115,11 +115,12 @@ export const SETS: CSet[] = [
     ],
   },
   {
-    id: 'paw', partner: '小爪公益', name: '萌爪印章', style: 'paw', kicker: '概念 · 假设的合作平台', line: '动物保护志愿：喂养、遛狗、领养日、海滩清理。服务一次，盖一个小爪印。',
+    id: 'paw', partner: '小爪公益', name: '萌爪印章', style: 'paw', kicker: '概念 · 假设的合作平台', line: '动物保护志愿：喂养、遛狗、自然馆讲解、领养日、海滩清理。服务一次，盖一个小爪印。',
     facet: '责任 · 善意', c: '#E2557A', bg: '#FFEFF3', concept: true,
     items: [
       { id: 'pw-cat', name: '流浪猫喂养', sub: '社区点位 · 4 次', rarity: 'n', icon: 'cat', c1: '#FF9F43', demoOwned: true, got: '2026.03' },
       { id: 'pw-dog', name: '救助站遛狗', sub: '周末志愿', rarity: 'n', icon: 'dog', c1: '#8D6E63', demoOwned: true, got: '2026.05' },
+      { id: 'pw-guide', name: '自然馆讲解员', sub: '给孩子讲鸟和动物', rarity: 'r', icon: 'mic', c1: '#7E57C2', demoOwned: true, got: '2026.07' },
       { id: 'pw-adopt', name: '领养日引导员', sub: '帮 3 只找到家', rarity: 'r', icon: 'heart', c1: '#E2557A' },
       { id: 'pw-turtle', name: '海滩清理', sub: '护海龟', rarity: 'r', icon: 'turtle', c1: '#26A69A' },
       { id: 'pw-bird', name: '候鸟观测', sub: '湿地记录', rarity: 'sr', icon: 'bird', c1: '#42A5F5' },

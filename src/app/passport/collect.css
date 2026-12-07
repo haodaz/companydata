@@ -221,3 +221,4 @@
 .st-holo .cl-lock, .st-medal .cl-lock, .st-patch .cl-lock { color: rgba(255, 255, 255, .55); }
 .cl2-spine .fill { top: auto; bottom: 0; height: 4px; background: var(--c); opacity: .9; border-radius: 0 3px 3px 0; }
 .cl-ticket .ok { top: auto; bottom: 26px; right: 12px; }
+.cl-paw .g .stem { fill: none; stroke: var(--a); stroke-width: 3.4; stroke-linecap: round; }

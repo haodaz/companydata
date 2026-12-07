@@ -24,6 +24,7 @@ const GLYPH: Record<string, React.ReactNode> = {
   heart: <path d="M0 18C-24 2-18-18 0-8C18-18 24 2 0 18Z" />,
   turtle: <g><ellipse cx="0" cy="2" rx="16" ry="12" /><circle cx="20" cy="0" r="6" /><ellipse cx="-12" cy="14" rx="5" ry="3.5" /><ellipse cx="10" cy="14" rx="5" ry="3.5" /><path d="M-8-4H8M-10 4H10" className="line" /></g>,
   bird: <g><path d="M-18 4C-12-14 8-14 14-4L22-6L16 2C12 14-10 16-18 4Z" /><circle cx="8" cy="-4" r="2.4" className="eye" /></g>,
+  mic: <g><rect x="-8" y="-22" width="16" height="26" rx="8" /><path d="M-14 0C-14 10-6 15 0 15S14 10 14 0M0 15V22M-8 22H8" className="stem" /></g>,
   medal: <g><path d="M-10-22L-4-6M10-22L4-6" className="line" /><circle cx="0" cy="6" r="14" /><path d="M0-1L2.4 4L8 4.6L4 8.4L5 14L0 11.2L-5 14L-4 8.4L-8 4.6L-2.4 4Z" className="eye" /></g>,
 };
 const PAW = <g><ellipse cx="0" cy="6" rx="7" ry="6" /><circle cx="-8" cy="-3" r="3" /><circle cx="-3" cy="-8" r="3" /><circle cx="3" cy="-8" r="3" /><circle cx="8" cy="-3" r="3" /></g>;
