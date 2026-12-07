@@ -67,7 +67,7 @@ for (const e of events) {
   const { data: log, error: le } = await db.from('company_crawl_logs').insert({ company_id: id, company: f.hit?.name || e.company, status: 'success', steps_done: ['bailian-feed'], structured_json: e, model_id: MODEL, pushed_to_db: true, started_at: now(), finished_at: now() }).select('id').single();
   if (le) { out.push({ 企业: e.company, id, 结果: `日志失败：${le.message}` }); continue; }
   try {
-    const res = await applyProfileBundle(log.id, id!, { profile: {}, sources: {} as any, financings: [fin], news: [], executives: [], products: [] });
+    const res = await applyProfileBundle(log.id, id!, { profile: {}, sources: {} as any, financings: [fin as any], news: [], executives: [], products: [] });
     if (res.financings_saved) added++; else dup++;
     out.push({ 企业: e.company, id, 日期: e.date, 轮次: e.round, 结果: `${isNew ? '新建 + ' : ''}${res.financings_saved ? '写入融资' : '已有这条，没重复写'}` });
   } catch (err: any) { out.push({ 企业: e.company, id, 结果: `写入失败：${String(err?.message || err).slice(0, 100)}` }); }
