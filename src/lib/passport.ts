@@ -133,6 +133,7 @@ export async function ownerBundle(user: SessionUser): Promise<OwnerBundle> {
  * AI 百业的证书接进本事（2026-12-07 主人）：本人登录账号在百业的作答（访客编号 u:<账号>），
  * 按岗位归拢，每段取最好的一次；有一段 60 分以上（拿到证书）就算一张体验签。每段都过了就是「一天」的证书。
  */
+const LAB_ORIGIN = 'https://www.aisimjob.com';   // AI 百业（aisimjob.com 根路径就是 /lab）
 export async function labLinked(user: SessionUser): Promise<LinkedDTO[]> {
   const { data: subs } = await db.from('skill_submissions').select('id, task_id, chapter_id, score, submitted_at')
     .eq('visitor_id', `u:${user.userId}`).eq('candidate_type', 'human').order('submitted_at', { ascending: false }).limit(300);
@@ -162,7 +163,8 @@ export async function labLinked(user: SessionUser): Promise<LinkedDTO[]> {
       roleEn: String(jd.career?.profession_en || jd.title_en || ''),
       done: got.length, total: list.length, full, band: avg, level: bandLevel(avg), date: last,
       certNo: certNo(String(got[0].best!.id)),
-      href: full ? `/lab/cert/day?s=${got.map(c => c.best!.id).join(',')}` : `/lab/cert/${got[0].best!.id}`,
+      // 本事在 atabenshi.com 上只放行本事自己的页面，百业证书页要跳到 AI 百业自己的域名
+      href: full ? `${LAB_ORIGIN}/lab/cert/day?s=${got.map(c => c.best!.id).join(',')}` : `${LAB_ORIGIN}/lab/cert/${got[0].best!.id}`,
       chapters: list.map(c => ({ title: c.title, band: c.best ? labBand(c.best.score) : null })),
     });
   }
