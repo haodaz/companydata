@@ -66,3 +66,5 @@
   .bl-sticker.s2 { left: auto; right: -1%; top: 66%; transform: rotate(5deg); }
   .bl-sticker.s3 { top: 36%; }
 }
+.bl-anim-cap { margin-top: 10px; width: min(300px, 70%); text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .32em; color: var(--red); }
+.bl-hero h1 { margin-top: 18px; }

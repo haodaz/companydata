@@ -33,6 +33,7 @@ export function Landing() {
       <section className="bl-hero">
         <div className="bl-hero-t">
           <AtaBen className="bl-anim" />
+          <div className="bl-anim-cap">从考试到本事</div>
           <h1>向世界<br /><em>亮出你的本事</em></h1>
           <p>考过的试、打过的比赛、上过的课、干过的活，每一项都有人签字作证。<br />想给谁看、看哪几页、看多久，你说了算。</p>
           <div className="bl-ctas">
