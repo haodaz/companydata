@@ -166,7 +166,7 @@ function useFinishLight(ref: React.RefObject<HTMLDivElement | null>, on: boolean
   }, [ref, on]);
 }
 
-export function Visa({ v, avatar, qrText, className, style }: { v: VisaArt; avatar: string; qrText?: string; className?: string; style?: React.CSSProperties }) {
+export function Visa({ v, avatar, qrText, className, style, blank }: { v: VisaArt; avatar: string; qrText?: string; className?: string; style?: React.CSSProperties; blank?: boolean }) {
   const id = sid(useId());
   const fxRef = useRef<HTMLDivElement>(null);
   const fx = v.finish && v.finish !== 'matte' ? v.finish : undefined;
@@ -234,7 +234,9 @@ export function Visa({ v, avatar, qrText, className, style }: { v: VisaArt; avat
           })}
           <Qr text={qrText || `BENSHI/VERIFY/${v.no.replace(/\s+/g, '')}`} x={496} y={106} size={112} col="#1D2450" pad={5} />
           <text x={166} y={276} fontSize={8.5} fontWeight={700} fill={ink} fillOpacity={0.65} fontFamily={MONO}>Signature of issuing officer · 签发</text>
-          <path d={signature(170, 300, seed)} stroke={ink} strokeOpacity={0.8} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+          {blank
+            ? <text x={170} y={306} fontSize={15} fontWeight={800} fill={ink} fillOpacity={0.55} fontFamily={SANS} letterSpacing={2}>待签发 · 去拿了就签上</text>
+            : <path d={signature(170, 300, seed)} stroke={ink} strokeOpacity={0.8} strokeWidth={1.8} fill="none" strokeLinecap="round" />}
           <g transform="translate(134 252)">
             <circle r={24} fill={`url(#${id}ovd)`} opacity={0.6} />
             {[6, 11, 16, 21].map(r => <circle key={r} r={r} fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={0.8} />)}

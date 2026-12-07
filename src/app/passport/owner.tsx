@@ -191,7 +191,7 @@ function OwnerView({ store }: { store: Store }) {
               {view === 'chat' && <ChatView chat={chat} demo={holder.demo} onView={viewResult} book={bookNode(150)} bookTitle={pages[safeIndex]?.tab || ''} onFullBook={() => setView('book')} />}
               {view === 'book' && <div className="wb-bookpage">{bookNode(110)}</div>}
               {view === 'records' && <RecordsView claims={all} onOpen={setOpen} />}
-              {view === 'explore' && <ExploreView store={store} onOpen={setOpen} onAddDemo={addDemo} onAsk={q => { setView('chat'); chat.send(q); }} />}
+              {view === 'explore' && <ExploreView store={store} holder={holder.name} avatar={profile.avatar} onOpen={setOpen} onAddDemo={addDemo} onAsk={q => { setView('chat'); chat.send(q); }} />}
               {view === 'add' && <PanelPage title="加一条" note="自己做过的事：经历、作品、证书，盖成「本人填写」的章；可以申请平方核验。"><AddPanel store={store} onAdd={addSelf} onOpen={id => { setView('book'); setJump(id); setOpen(id); }} /></PanelPage>}
               {view === 'share' && <PanelPage title="分享" note="按次授权：只开放需要的那几页，到期自动失效，随时撤回。"><SharePanel store={store} onRevoke={revoke} onLog={() => { setIndex(accessIndex); setView('book'); }} say={say} /></PanelPage>}
               {view === 'me' && <PanelPage title="定制" note="昵称、简介、联系方式可见范围、证件照，还有封面和纸张。"><ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}

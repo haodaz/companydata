@@ -11,8 +11,8 @@
  * 手机还是原来的护照 + 底栏，不走这里。
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { DESTINATIONS, ISSUERS, PAGES, pageDef, type Claim, type PageId } from './data';
-import { Icon } from './art';
+import { DESTINATIONS, ISSUERS, PAGES, mrz, pageDef, type Claim, type PageId, type VisaTheme } from './data';
+import { Icon, Visa } from './art';
 import { Book, type BookPage } from './book';
 import { LevelBadge } from './drawer';
 import { DEMO_LIB, type DemoOption } from './demo-lib';
@@ -201,15 +201,60 @@ export function RecordsView({ claims, onOpen }: { claims: Claim[]; onOpen: (id: 
   );
 }
 
+/* ---------- 空签：四个能直接前往的地方（2026-12-07 主人：赛课大厅、百业模拟、百业真活、ATA 资格考试都能前往，做成几个精美的空签可以交互） ---------- */
+export const GO_PLACES: Array<{ key: string; theme: VisaTheme; type: string; typeEn: string; who: string; url: string; one: string; fields: [string, string][] }> = [
+  { key: 'ata', theme: 'ata', type: 'ATA 考试签', typeEn: 'EXAMINATION · ATA CERTIFIED', who: 'ATA 全美在线 · 资格考试', url: 'https://www.ata.net.cn/', one: '报名资格考试、找授权考点、查成绩',
+    fields: [['EXAM · 科目', '选一门资格考试'], ['SCORE · 成绩', '考完签发'], ['CENTER · 考点', '授权考点'], ['ISSUED · 签发', '——'], ['VALID · 有效', '按科目']] },
+  { key: 'baiye', theme: 'baiye', type: '体验签', typeEn: 'EXPERIENCE · AI 百业', who: 'AI 百业 · 模拟岗位体验', url: 'https://www.aisimjob.com/', one: '挑一个岗位，走完一天的真实工作情境',
+    fields: [['ROLE · 岗位', '挑一个岗位'], ['BAND · 胜任度', '走完签发'], ['SEGMENTS · 段落', '一天 7 段'], ['ISSUED · 签发', '——'], ['ENTRIES · 次数', '可再体验']] },
+  { key: 'work', theme: 'work', type: '真活签', typeEn: 'REAL WORK · 百业真活', who: '百业真活 · 企业出题', url: 'https://www.aisimjob.com/work', one: '接一道企业开放的真活，交付后企业确认',
+    fields: [['TASK · 真活', '接一道企业题'], ['RESULT · 结果', '企业确认'], ['DELIVERY · 交付', '报告 / 作品'], ['ISSUED · 签发', '——'], ['BY · 确认方', '出题企业']] },
+  { key: 'saike', theme: 'saike', type: '赛课签', typeEn: 'COURSE CHALLENGE · 赛课大厅', who: '平方校园 · 赛课大厅', url: 'https://campus-alpha-test.nx1.applysquare.net/saike', one: '玩一场，学一课：13 场真实事件改编的模拟比赛',
+    fields: [['COURSE · 课程', '13 场任选'], ['BEST · 最好成绩', '结课签发'], ['FIELD · 学科', '经管 · 工科 · 计算机'], ['ISSUED · 签发', '——'], ['ENTRIES · 次数', '可再打']] },
+];
+export type GoPlace = (typeof GO_PLACES)[number];
+
+function BlankVisa({ p, holder, avatar, onGo }: { p: GoPlace; holder: string; avatar: string; onGo: (p: GoPlace) => void }) {
+  const v = {
+    theme: p.theme, type: p.type, typeEn: p.typeEn, no: 'BLANK · 待签发',
+    fields: [['HOLDER · 持有人', holder], ...p.fields] as [string, string][],
+    mrz: [mrz(`${p.key.toUpperCase()}<<BLANK<<<<<<<<<`), mrz('<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<')] as [string, string],
+    issuerLine: p.who, issuerEn: p.typeEn,
+  };
+  return (
+    <button type="button" className="wb-blank" onClick={() => onGo(p)} aria-label={`前往${p.who}`}>
+      <Visa v={v} avatar={avatar} qrText={p.url} blank />
+      <span className="wb-blank-veil" aria-hidden />
+      <span className="wb-blank-seal" aria-hidden>空签</span>
+      <span className="wb-blank-go"><b>{p.who}</b><em>{p.one}</em><i>前往 ›</i></span>
+    </button>
+  );
+}
+
+/** 前往：在工作台里用内嵌窗口打开；那边要登录、内嵌里登不上时，点「新窗口打开」 */
+export function WbFrame({ p, onClose }: { p: GoPlace; onClose: () => void }) {
+  return (
+    <div className="wb-frame" role="dialog" aria-label={p.who}>
+      <div className="wb-frame-h">
+        <b>{p.who}</b><span>{new URL(p.url).host}</span>
+        <a href={p.url} target="_blank" rel="noreferrer">新窗口打开 ↗</a>
+        <button type="button" onClick={onClose} aria-label="关掉">×</button>
+      </div>
+      <iframe src={p.url} title={p.who} allow="clipboard-write; microphone" />
+    </div>
+  );
+}
+
 /* ---------- 探索：所有能拿的签 ---------- */
 const ACTS: Array<{ name: string; en: string; pages: PageId[]; note: string }> = [
   { name: '证明本事', en: 'Prove what you can do', pages: ['verify', 'ata'], note: '平方鉴真、ATA 考试和 AI 能力认证' },
   { name: '积累本事', en: 'Build what you can do', pages: ['exp', 'work', 'employ', 'entries'], note: 'AI 百业体验、赛课、真活、雇主确认、成长足迹' },
   { name: '发现本事', en: 'Discover what you can do', pages: ['strength'], note: '长处识别和发展计划' },
 ];
-export function ExploreView({ store, onOpen, onAddDemo, onAsk }: {
-  store: Store; onOpen: (id: string) => void; onAddDemo: (o: DemoOption) => void; onAsk: (q: string) => void;
+export function ExploreView({ store, onOpen, onAddDemo, onAsk, holder, avatar }: {
+  store: Store; onOpen: (id: string) => void; onAddDemo: (o: DemoOption) => void; onAsk: (q: string) => void; holder: string; avatar: string;
 }) {
+  const [go, setGo] = useState<GoPlace | null>(null);
   const have = new Map(store.demos.map(d => [d.key, d.id]));
   return (
     <div className="wb-page">
@@ -217,15 +262,19 @@ export function ExploreView({ store, onOpen, onAddDemo, onAsk }: {
         <div><h1>探索</h1><p>还能拿哪些签：拿到的点开看，没拿到的直接去拿。{SPRITE_NAME}可以替你约考试、找体验、联系雇主确认。</p></div>
       </header>
       <section className="wb-go">
-        <h2>去拿真的<small>线下考点、线上任务、真实岗位，{SPRITE_NAME}帮你约</small></h2>
+        <h2>去拿一张新签<small>这四张还空着：点一下直接前往，拿到了就签进你的本事</small></h2>
+        <div className="wb-blanks">{GO_PLACES.map(p => <BlankVisa key={p.key} p={p} holder={holder} avatar={avatar} onGo={setGo} />)}</div>
+      </section>
+      <section className="wb-go">
+        <h2>也可以让{SPRITE_NAME}帮你约<small>雇主确认、实验室课题、大学先修课</small></h2>
         <div className="wb-cards">
-          {DESTINATIONS.map(d => (
+          {DESTINATIONS.filter(d => !['ata-exam', 'baiye', 'zhenhuo'].includes(d.id)).map(d => (
             <div key={d.id} className="wb-card" style={{ ['--c' as string]: d.color }}>
               <div className="wb-card-h"><span className="wb-card-ic" aria-hidden><svg viewBox="-12 -12 24 24" width="22" height="22"><Icon kind={d.icon} x={0} y={0} s={18} col={d.color} /></svg></span><LevelBadge level={d.level} /></div>
               <b>{d.title}</b>
               <p>{d.who} · 拿到：{d.gets}</p>
               <small>{d.time}{d.cost ? ` · ${d.cost}` : ''}{d.fits ? ` · 适合 ${d.fits}` : ''}</small>
-              <button type="button" className="wb-btn" onClick={() => onAsk(`我想${d.title.replace(/^去/, '去')}，帮我看看怎么约`)}>让{SPRITE_NAME}帮我约</button>
+              <button type="button" className="wb-btn" onClick={() => onAsk(`我想${d.title}，帮我看看怎么约`)}>让{SPRITE_NAME}帮我约</button>
             </div>
           ))}
         </div>
@@ -257,6 +306,7 @@ export function ExploreView({ store, onOpen, onAddDemo, onAsk }: {
           </section>
         );
       })}
+      {go && <WbFrame p={go} onClose={() => setGo(null)} />}
     </div>
   );
 }
