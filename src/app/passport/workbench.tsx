@@ -18,9 +18,9 @@ import { Icon } from './art';
 import { type BookPage } from './book';
 import { LevelBadge } from './drawer';
 import { DEMO_LIB, type DemoOption } from './demo-lib';
-import { QUICK, ResourceSheet, SpriteChatBody, type Options, type ResultView, type SpriteChat } from './sprite-chat';
+import { QUICK, ResourceSheet, SpriteChatBody, showTitle, type AppShow, type Confirm, type OptionItem, type Options, type ResultView, type SpriteChat } from './sprite-chat';
 import { Sprite, SPRITE_NAME } from './sprite';
-import { ACTIVITIES, PORTALS, portalOf, type ActKind, type Portal } from './portals';
+import { ACTIVITIES, PORTALS, portalOf, type ActKind, type Activity, type Portal } from './portals';
 import type { Store } from './store';
 import './workbench.css';
 
@@ -114,7 +114,7 @@ const QUICK_CARDS: Array<{ icon: string; t: string; d: string; say?: string; go?
   { icon: '＋', t: '帮我加一条经历', d: `说一句做过什么，${SPRITE_NAME}替你盖进「本人填写」`, say: '我想加一条经历，你问我一下细节', c: '#B4532A', bg: '#FFF4EA' },
   { icon: '↗', t: '生成一条分享链接', d: '给 HR 或猎头，只开放需要的那几页', say: QUICK[3] || '帮我生成一条给 HR 的分享链接', c: '#0F7A62', bg: '#EAF7F1' },
   { icon: '✎', t: '换个封面和纸张', d: '挑封面、纸张纹样，再写一句话', say: '帮我换个封面，挑一个适合我的', c: '#B8892E', bg: '#FBF3E2' },
-  { icon: '◇', t: '去拿一张新本事', d: '考试、岗位体验、赛课、真活四个大厅', go: 'halls', c: '#1B3F8F', bg: '#EDF2FB' },
+  { icon: '◇', t: '去拿一张新本事', d: '考试、岗位体验、赛课、竞赛、真活五个大厅', say: '带我去资源大厅看看',  c: '#1B3F8F', bg: '#EDF2FB' },
 ];
 function HomeHero({ name, chat, onGo, onPortal }: { name: string; chat: SpriteChat; onGo: (v: 'halls') => void; onPortal: (key: string) => void }) {
   const [text, setText] = useState('');
@@ -146,36 +146,134 @@ function HomeHero({ name, chat, onGo, onPortal }: { name: string; chat: SpriteCh
             </button>
           ))}
         </div>
-        <div className="wb-try"><span>四个资源大厅：</span>{PORTALS.map(p => <button key={p.key} type="button" style={{ ['--c' as string]: p.c }} onClick={() => onPortal(p.key)}>{p.hall}</button>)}</div>
+        <div className="wb-try"><span>五个资源大厅：</span>{PORTALS.map(p => <button key={p.key} type="button" style={{ ['--c' as string]: p.c }} onClick={() => onPortal(p.key)}>{p.hall}</button>)}</div>
       </div>
     </div>
   );
 }
 
-/* ---------- 对话（聊起来以后）+ 护照应用区 ---------- */
-export function ChatView({ chat, demo, name, onView, book, bookTitle, onFullBook, onGo, onPortal }: {
-  chat: SpriteChat; demo: boolean; name: string; onView: (v: ResultView) => void; book: React.ReactNode; bookTitle: string; onFullBook: () => void;
+/* ---------- 对话（聊起来以后）+ 右侧应用区 ----------
+   2026-12-07 主人：签签基本都能代劳，工具调用和结果在右侧应用区展示。
+   签签每调一次工具，应用区就切到那一块（本事翻到哪页 / 记录 / 分享 / 活动卡 / 内嵌大厅 / 确认卡）；
+   应用区顶上一排小签是这段对话里的每一步，点哪一步就回看哪一步的结果。 */
+type StepChip = { key: string; text: string; state: 'run' | 'done' | 'ask' | 'no'; show: AppShow };
+function stepsOf(chat: SpriteChat): StepChip[] {
+  const out: StepChip[] = [];
+  chat.views.forEach(v => {
+    if (v.kind === 'tool' && (v.show || v.run)) out.push({ key: v.key, text: v.text.replace(SPRITE_NAME, '').replace(/…$/, ''), state: v.run ? 'run' : 'done', show: v.show || { kind: 'book' } });
+    if (v.kind === 'card') out.push({ key: v.key, text: v.card.title, state: v.card.status === 'ask' || v.card.status === 'busy' ? 'ask' : v.card.status === 'done' ? 'done' : 'no', show: { kind: 'confirm', id: v.card.id } });
+  });
+  return out;
+}
+const sameShow = (a: AppShow | null, b: AppShow | null) => JSON.stringify(a) === JSON.stringify(b);
+export function AppPane({ chat, render, onClose }: { chat: SpriteChat; render: (s: AppShow | null) => React.ReactNode; onClose: () => void }) {
+  const steps = stepsOf(chat);
+  const cur = chat.show;
+  return (
+    <section className="wb-app" aria-label="应用区">
+      <div className="wb-app-h">
+        <span className="wb-app-sp" aria-hidden><Sprite crop="head" state={chat.busy ? 'think' : 'idle'} /></span>
+        <b>{showTitle(cur)}</b>
+        <button type="button" onClick={onClose} aria-label="收起应用区">×</button>
+      </div>
+      <div className="wb-steps" role="tablist" aria-label={`${SPRITE_NAME}做了哪几步`}>
+        <button type="button" role="tab" className={`wb-step book${!cur || (cur.kind === 'book') ? ' on' : ''}`} onClick={() => chat.setShow(null)}>本事</button>
+        {steps.map((st, i) => (
+          <button key={st.key} type="button" role="tab" disabled={st.state === 'run'} className={`wb-step ${st.state}${sameShow(cur, st.show) && st.show.kind !== 'book' ? ' on' : ''}`} onClick={() => chat.setShow(st.show)} title={st.text}>
+            <i aria-hidden>{st.state === 'run' ? '' : st.state === 'ask' ? '?' : st.state === 'no' ? '–' : i + 1}</i><span>{st.text}</span>
+          </button>
+        ))}
+      </div>
+      <div className={`wb-app-b k-${cur?.kind || 'book'}`}>{render(cur)}</div>
+    </section>
+  );
+}
+export function ChatView({ chat, demo, name, onView, render, onFullBook, onGo, onPortal }: {
+  chat: SpriteChat; demo: boolean; name: string; onView: (v: ResultView) => void; render: (s: AppShow | null) => React.ReactNode; onFullBook: () => void;
   onGo: (v: 'halls') => void; onPortal: (key: string) => void;
 }) {
   const [app, setApp] = useState(true);
-  const [res, setRes] = useState<Options | null>(null);
+  useEffect(() => { if (chat.show) setApp(true); }, [chat.show]);
   if (!chat.views.length && !chat.busy) return <HomeHero name={name} chat={chat} onGo={onGo} onPortal={onPortal} />;
   return (
     <div className={`wb-chat${app ? ' with-app' : ''}`}>
       <section className="wb-conv">
         <div className="wb-conv-ctl">
-          <button type="button" className={app ? 'on' : ''} onClick={() => setApp(a => !a)}>{app ? '收起本事' : '打开本事'}</button>
+          <button type="button" className={app ? 'on' : ''} onClick={() => setApp(a => !a)}>{app ? '收起应用区' : '打开应用区'}</button>
           <button type="button" onClick={onFullBook}>全屏看本事</button>
         </div>
-        <div className="wb-conv-in"><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} /></div>
+        <div className="wb-conv-in"><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={o => chat.setShow({ kind: 'options', options: o })} onShow={sh => { chat.setShow(sh); setApp(true); }} /></div>
       </section>
-      {app && (
-        <section className="wb-app" aria-label="我的本事">
-          <div className="wb-app-h"><b>我的本事</b><span>{bookTitle}</span><button type="button" onClick={() => setApp(false)} aria-label="收起">×</button></div>
-          <div className="wb-app-b">{book}</div>
-        </section>
-      )}
-      {res && <ResourceSheet options={res} onClose={() => setRes(null)} onPick={it => { setRes(null); chat.send(it.say); }} />}
+      {app && <AppPane chat={chat} render={render} onClose={() => setApp(false)} />}
+    </div>
+  );
+}
+
+/* ---------- 应用区里的几块 ---------- */
+/** 等本人确认：大一点的确认卡 + 预览（换封面时是新封面的样子，分享时是能看的那几页） */
+export function AppConfirm({ card, preview, onAnswer }: { card?: Confirm & { status: string; note?: string }; preview?: React.ReactNode; onAnswer: (yes: boolean) => void }) {
+  if (!card) return <p className="wb-note">这张确认卡已经不在这段对话里了。</p>;
+  const pages = card.name === 'create_share' ? (card.action.pages as PageId[] | undefined) || [] : [];
+  return (
+    <div className={`wb-cf s-${card.status}`}>
+      <div className="wb-cf-h"><span>{card.status === 'ask' ? `${SPRITE_NAME}要帮你办这件事，点确认才会办` : card.status === 'busy' ? '正在办…' : card.status === 'done' ? '办好了' : card.note || '没办'}</span><b>{card.title}</b></div>
+      {preview && <div className="wb-cf-prev">{preview}</div>}
+      {pages.length > 0 && <div className="wb-cf-pages">{PAGES.filter(p => !p.ownerOnly).map(p => <span key={p.id} className={pages.includes(p.id) ? 'on' : ''} style={{ ['--c' as string]: p.tint }}>{p.tab}</span>)}</div>}
+      <ul>{card.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      {card.status === 'ask' && <div className="wb-cf-btns"><button type="button" className="wb-btn" onClick={() => onAnswer(true)}>确认</button><button type="button" className="wb-btn ghost" onClick={() => onAnswer(false)}>算了</button></div>}
+    </div>
+  );
+}
+/** 活动卡（资源大厅和应用区共用） */
+export function ActCards({ acts, onGo }: { acts: Activity[]; onGo: (p: Portal) => void }) {
+  return (
+    <div className="wb-acts">
+      {acts.map(x => {
+        const p = portalOf(x.portal)!;
+        return (
+          <article key={x.title} className="wb-act" style={{ ['--pc' as string]: p.c }}>
+            <div className="wb-act-h"><span className="wb-act-k">{x.kind}</span><span className="wb-act-pf">{p.kicker.split(' · ')[0]}</span></div>
+            <b>{x.title}</b>
+            <p>{x.line}</p>
+            <div className="wb-act-f"><span>拿到：<i>{x.gets}</i></span><button type="button" onClick={() => onGo({ ...p, hall: x.title, url: x.url })}>前往 <em aria-hidden>→</em></button></div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+export function AppActs({ filter, onGo }: { filter?: string; onGo: (p: Portal) => void }) {
+  const acts = ACTIVITIES.filter(x => !filter || x.kind === filter);
+  return (
+    <div className="wb-app-pad">
+      <div className="wb-mini-halls">{PORTALS.map(p => <button key={p.key} type="button" style={{ ['--pc' as string]: p.c }} onClick={() => onGo(p)}><img src={p.ill} alt="" /><span>{p.hall}</span></button>)}</div>
+      <ActCards acts={acts} onGo={onGo} />
+      <p className="wb-note">报名时间、名额和费用以各平台页面为准。</p>
+    </div>
+  );
+}
+/** 内嵌打开的大厅 / 活动 */
+export function AppPortal({ p }: { p: Portal }) {
+  return (
+    <div className="wb-portal" style={{ ['--pc' as string]: p.c }}>
+      <div className="wb-portal-h"><i aria-hidden /><b>{p.hall}</b><span>{new URL(p.url).host}</span><a href={p.url} target="_blank" rel="noreferrer">新窗口打开 ↗</a></div>
+      <iframe src={p.url} title={p.hall} allow="clipboard-write; microphone" />
+    </div>
+  );
+}
+export function AppOptions({ options, onPick }: { options: Options; onPick: (it: OptionItem) => void }) {
+  return (
+    <div className="wb-app-pad">
+      <p className="wb-note" style={{ marginTop: 0 }}>点一张，{SPRITE_NAME}帮你办；要改本事里的东西还会先给你确认。</p>
+      <div className="wb-opts">
+        {options.items.map(it => (
+          <button key={it.id} type="button" className="wb-opt" onClick={() => onPick(it)}>
+            <b>{it.title}</b>{it.tag && <em>{it.tag}</em>}<span>{it.sub}</span>
+            {(it.gets || it.time || it.cost) && <small>{[it.gets && `拿到：${it.gets}`, it.time && `用时：${it.time}`, it.cost && `费用：${it.cost}`].filter(Boolean).join(' · ')}</small>}
+          </button>
+        ))}
+        {!options.items.length && <p className="wb-note">这一类都已经在你的本事里了。</p>}
+      </div>
     </div>
   );
 }
@@ -190,7 +288,7 @@ export function BookView({ book, chat, demo, onView }: { book: React.ReactNode; 
         <div className="wb-conv-ctl"><button type="button" className={side ? 'on' : ''} onClick={() => setSide(s => !s)}>{side ? `收起${SPRITE_NAME}` : `和${SPRITE_NAME}聊聊`}</button></div>
         {book}
       </div>
-      {side && <aside className="wb-side" aria-label={SPRITE_NAME}><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} /></aside>}
+      {side && <aside className="wb-side" aria-label={SPRITE_NAME}><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} onShow={chat.setShow} /></aside>}
       {res && <ResourceSheet options={res} onClose={() => setRes(null)} onPick={it => { setRes(null); chat.send(it.say); }} />}
     </div>
   );
@@ -221,7 +319,7 @@ function Row({ c, onOpen }: { c: Claim; onOpen: (id: string) => void }) {
     </button>
   );
 }
-function Records({ claims, onOpen }: { claims: Claim[]; onOpen: (id: string) => void }) {
+export function Records({ claims, onOpen }: { claims: Claim[]; onOpen: (id: string) => void }) {
   const [mode, setMode] = useState<'trust' | 'time'>('trust');
   const list = useMemo(() => claims.filter(c => c.page !== 'id' && c.page !== 'access'), [claims]);
   const groups = useMemo(() => {
@@ -308,19 +406,7 @@ export function HallsView({ store, onGo, onOpen, onAddDemo }: { store: Store; on
         <h2>现在可以去的</h2>
         <div className="wb-chips">{KINDS.map(x => <button key={x.k} type="button" className={kind === x.k ? 'on' : ''} onClick={() => setKind(x.k)}>{x.t}</button>)}</div>
       </div>
-      <div className="wb-acts">
-        {acts.map(x => {
-          const p = portalOf(x.portal)!;
-          return (
-            <article key={x.title} className="wb-act" style={{ ['--pc' as string]: p.c }}>
-              <div className="wb-act-h"><span className="wb-act-k">{x.kind}</span><span className="wb-act-pf">{p.kicker.split(' · ')[0]}</span></div>
-              <b>{x.title}</b>
-              <p>{x.line}</p>
-              <div className="wb-act-f"><span>拿到：<i>{x.gets}</i></span><button type="button" onClick={() => onGo({ ...p, hall: x.title, url: x.url })}>前往 <em aria-hidden>→</em></button></div>
-            </article>
-          );
-        })}
-      </div>
+      <ActCards acts={acts} onGo={onGo} />
       <p className="wb-note">报名时间、名额和费用以各平台页面为准。</p>
       <details className="wb-demo">
         <summary>演示签章库<small>给演示用：不用真的去考、去干，先贴一张样子看看（都标「演示」）</small></summary>

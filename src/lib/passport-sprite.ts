@@ -17,7 +17,9 @@ import { DEMO_LIB, demoOption } from '@/app/passport/demo-lib';
 import { SPRITE_NAME } from '@/app/passport/sprite-name';
 import { cleanPages } from '@/lib/passport';
 import { COVERS, MOTTO_MAX, PAPERS, PATTERNS, cleanMotto, isCover, isPaper, isPattern } from '@/app/passport/themes';
-import type { OwnerBundle } from '@/app/passport/api-types';
+import type { AppShow, OptionItem, Options, OwnerBundle } from '@/app/passport/api-types';
+import { ACTIVITIES, PORTALS, actId, actOf, portalOf } from '@/app/passport/portal-data';
+export type { OptionItem, Options };
 
 export const SPRITE_MODELS = [process.env.PASSPORT_MODEL || 'qwen3.7-plus', process.env.PASSPORT_FALLBACK_MODEL || 'claude-opus-5-5'];
 
@@ -42,6 +44,11 @@ export const SPRITE_TOOLS: Anthropic.Tool[] = [
   tool('list_bookings', '查「去认证」的预约记录。'),
   tool('list_destinations', '列出「去认证」的几个去处：去哪儿、能拿到什么签、用时、费用、可选的时间或题目。建议去哪儿拿新签时只从这里挑。'),
   tool('list_demo_library', '列出演示签章库：每条的 key、名字、落在哪一页、是否已经在本事里。'),
+  tool('list_activities', `列出资源大厅里现在能去的具体活动：赛（竞赛）、课（赛课）、证（ATA 考试）、岗（AI 百业岗位体验）、活（百业真活），每条有 act_id、在哪个大厅、能拿到什么签。kind 可选：赛 / 课 / 证 / 岗 / 活，不传就全列。大厅：${PORTALS.map(p => `${p.key}=${p.hall}`).join('、')}。`, { kind: str }),
+  tool('open_page', `在右侧应用区把本事翻到某一页给他看。page：cover=封面、${PAGES.map(p => `${p.id}=${p.title}`).join('、')}。`, { page: str }, ['page']),
+  tool('open_claim', '在右侧应用区翻到某一张签 / 章并高亮。claim_no 来自 read_passport。', { claim_no: str }, ['claim_no']),
+  tool('open_hall', `在右侧应用区内嵌打开一个资源大厅或其中一项活动，让他直接去报名、体验、接题。hall：${PORTALS.map(p => `${p.key}=${p.hall}`).join('、')}；或者传 act_id（来自 list_activities）打开那一项。`, { hall: str, act_id: str }),
+  tool('open_manage', '在右侧应用区打开本事管理的面板，让他自己填或者看：add=加一条（表单）、share=分享（生成链接、看分享和撤回）、me=定制（昵称简介、联系方式、证件照上传、封面纸张）。上传证件照这种要他自己动手的事，就打开 me。', { tab: str }, ['tab']),
   tool('show_options', '需要本人做选择时用：在界面上弹出一个可选资源的抽屉让他点选。kind：destinations 去认证的去处 / demo_stamps 演示签章库里还没加的 / share_targets 分享给谁。只在要他选的时候用；他点选后会用一句话告诉你选了什么，你再调对应的工具。', { kind: str }, ['kind']),
   tool('add_self_item', '在「本人填写」页加一条本人自述（会盖一枚本人章，状态是本人自述 · 待核验）。kind：exp 经历 / work 作品 / cert 证书。title 盖在章上，最好 6 个字以内。verify=true 表示同时申请平方核验。', { kind: str, title: str, org: str, date: str, link: str, verify: bool }, ['kind', 'title']),
   tool('update_profile', '改身份页上的昵称（≤10 字）、一句话简介（≤60 字）、联系方式可见范围（self 仅自己可见 / grant 授权后可见 / public 公开）。只传要改的。', { nickname: str, bio: str, visibility: str }),
@@ -50,9 +57,10 @@ export const SPRITE_TOOLS: Anthropic.Tool[] = [
   tool('revoke_share', '撤回一次还有效的分享授权。share_id 来自 list_shares。', { share_id: str }, ['share_id']),
   tool('book_destination', '预约「去认证」的一个去处。dest 和 slot 必须来自 list_destinations。', { dest: str, slot: str }, ['dest', 'slot']),
   tool('request_verify', '给一条本人自述申请平方核验。claim_no 来自 read_passport。', { claim_no: str }, ['claim_no']),
+  tool('remove_item', '从本事里删掉一条本人自述或演示签章（别人签发的真签、从 AI 百业接进来的证书删不了）。claim_no 来自 read_passport。', { claim_no: str }, ['claim_no']),
   tool('update_look', `定制我的本事：cover 封面（${Object.entries(COVERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、paper 内页纸张（${Object.entries(PAPERS).map(([k, v]) => `${k}=${v.name}`).join('、')}）、pattern 封面烫印纹样（${Object.entries(PATTERNS).map(([k, v]) => `${k}=${v}`).join('、')}）、motto 封面一句话（≤12 字）。只传要改的。`, { cover: str, paper: str, pattern: str, motto: str }),
 ];
-export const WRITE_TOOLS = new Set(['add_self_item', 'update_profile', 'add_demo_stamp', 'create_share', 'revoke_share', 'book_destination', 'request_verify', 'update_look']);
+export const WRITE_TOOLS = new Set(['remove_item', 'add_self_item', 'update_profile', 'add_demo_stamp', 'create_share', 'revoke_share', 'book_destination', 'request_verify', 'update_look']);
 
 /* ---------- 系统提示 ---------- */
 const GUIDE = `「本事」是什么：
@@ -65,6 +73,7 @@ const GUIDE = `「本事」是什么：
 - 本人做过的事在「加一条」里加，盖一枚「本人自述 · 待核验」的章；可以申请平方核验，对上了换成核验章。
 - 别人签发的签（鉴真签、ATA 考试 / AI 能力认证、体验签、真活签、雇主确认签、场景平台的章）去「去认证」里拿：ATA 考试和 AI 能力认证、AI 百业模拟岗位、真活台企业题、请实习 / 任职单位确认经历、实验室课题、大学先修课。每个去处都写了适合哪个阶段。拿到后贴进本事。
 - 「演示签章库」里的签章只是演示，用来看效果，不代表真的考过、做过。
+- 资源大厅：ATA 考试大厅、岗位体验大厅（AI 百业）、赛课大厅（平方校园）、竞赛大厅（赛氪）、百业真活大厅；里面有具体的赛、课、证、岗、活，拿到的证书签进本事对应那一页。AI 百业拿到的岗位证书会自动接进本事的体验页。
 - 「分享」按页授权：选给谁、看哪几页、看几天，生成一条链接；到期自动失效，随时能撤回；对方每看一次都记在「查看记录」。
 - 「我的」里能改昵称、简介、联系方式给谁看、证件照，也能「定制我的本事」（封面颜色、烫印纹样、封面一句话、内页纸张）。`;
 
@@ -90,6 +99,9 @@ export function spriteSystem(b: OwnerBundle) {
 - 需要他从几样里挑一个（去哪儿认证、贴哪张演示签章、分享给谁）时，调 show_options 弹出资源抽屉让他点，别在文字里列一长串。
 - 会改数据的事（加一条、改资料、定制封面纸张、贴演示签章、生成或撤回分享、预约、申请核验）：直接调对应的工具，界面会弹一张确认卡让本人点「确认」才执行，你不用先在文字里反复问「要不要」。确认卡出来前用一句话说你打算做什么。工具结果里 declined=true 表示本人没同意，就别再提这件事。
 - 帮他写分享给 HR 的话时，只用本事里有的事实；演示签章不能写进去当成就。
+- 他说的事你基本都能代劳：查（read_passport / list_*）、翻给他看（open_page / open_claim）、带他去拿新本事（list_activities + open_hall）、改（会改数据的工具都走确认卡）、只有要他亲手做的（上传证件照、在别的平台登录报名）才用 open_manage / open_hall 把地方打开在右边。
+- 工作台右侧有一块应用区：你每调一个工具，结果都会在那里展示（本事翻到哪页、记录、分享、活动卡、内嵌打开的大厅、确认卡）。所以文字里不用复述一长串清单，说「右边是……」再给结论就行。
+- 让他看某一页、某一张签时，调 open_page / open_claim，别只用文字描述。
 - 不聊和他的本事无关的事，礼貌带回来。
 
 ${GUIDE}`;
@@ -105,7 +117,8 @@ function readPassport(b: OwnerBundle) {
   return {
     身份页: { 姓名: p.name, 昵称: p.nickname, 简介: p.bio || '（还没写）', 编号: p.passportNo, 联系方式: VISIBILITY[p.visibility], 证件照: p.avatarUrl ? '已上传' : '还没上传（用的默认照）' },
     本人自述: self.map(i => ({ claim_no: i.claimNo, 类别: i.kind === 'exp' ? '经历' : i.kind === 'work' ? '作品' : '证书', 名字: i.title, 在哪儿: i.org || undefined, 时间: i.date || undefined, 链接: i.link || undefined, 状态: st(i) })),
-    演示签章: demo.map(i => { const o = demoOption(i.demoKey || ''); const c = o?.make({ name: p.name, nameEn: 'HOLDER' }, i.claimNo); return { 说明: '演示数据，不是真实签发', 页: pageDef(i.page).title, 名字: o?.label || i.title, 内容: c?.statement, 签发: c?.issuedAt, 有效期: c?.validUntil, 分项: c?.scores?.map(s => `${s.name} ${s.v}/${s.max}`).join('；') || undefined }; }),
+    AI百业接入的证书: (b.linked || []).map(l => ({ 说明: '从 AI 百业自动接入的真实证书，删不了', 岗位: l.role, 胜任度: `${l.band} 级 · ${l.level}`, 完成: `${l.done}/${l.total} 段`, 证书号: l.certNo, 日期: l.date })),
+    演示签章: demo.map(i => { const o = demoOption(i.demoKey || ''); const c = o?.make({ name: p.name, nameEn: 'HOLDER' }, i.claimNo); return { claim_no: i.claimNo, 说明: '演示数据，不是真实签发', 页: pageDef(i.page).title, 名字: o?.label || i.title, 内容: c?.statement, 签发: c?.issuedAt, 有效期: c?.validUntil, 分项: c?.scores?.map(s => `${s.name} ${s.v}/${s.max}`).join('；') || undefined }; }),
     每页条数: count,
     还没签发的页: PAGES.filter(x => !['id', 'self', 'access'].includes(x.id) && !b.items.some(i => i.page === x.id)).map(x => x.title),
   };
@@ -116,9 +129,6 @@ function listShares(b: OwnerBundle) {
 }
 const destInfo = () => DESTINATIONS.map(d => ({ dest: d.id, 去处: d.title, 谁家: d.who, 拿到: d.gets, 适合: d.fits, 用时: d.time, 费用: d.cost, 说明: d.desc, 可选: d.slots }));
 
-/** 资源抽屉里的一张张卡：点了就把 say 当作本人的一句话发给签签 */
-export interface OptionItem { id: string; title: string; sub: string; gets?: string; time?: string; cost?: string; tag?: string; say: string }
-export interface Options { kind: string; title: string; items: OptionItem[] }
 export function optionsFor(kind: string, b: OwnerBundle): Options | null {
   if (kind === 'destinations') return { kind, title: '去哪儿拿一枚新的签', items: DESTINATIONS.map(d => ({ id: d.id, title: d.title, sub: d.who, gets: d.gets, time: d.time, cost: d.cost, say: `我想${d.title.replace(/^去/, '去')}` })) };
   if (kind === 'demo_stamps') { const have = new Set(b.items.filter(i => i.source === 'demo').map(i => i.demoKey)); return { kind, title: '从演示签章库挑一张', items: DEMO_LIB.filter(o => !have.has(o.key)).map(o => ({ id: o.key, title: o.label, sub: `${pageDef(o.page).title} · ${o.sub}`, tag: o.finish ? `演示 · ${FINISH_TAG[o.finish]}` : '演示', say: `帮我加演示签章「${o.label}」` })) }; }
@@ -129,12 +139,52 @@ export function optionsFor(kind: string, b: OwnerBundle): Options | null {
   ] };
   return null;
 }
-export async function runRead(name: string, b: OwnerBundle, input?: Record<string, unknown>): Promise<{ label: string; result: unknown; options?: Options }> {
+const PAGE_IDS = new Set<string>(['cover', ...PAGES.map(p => p.id)]);
+const ACT_KINDS = ['赛', '课', '证', '岗', '活'];
+export async function runRead(name: string, b: OwnerBundle, input?: Record<string, unknown>): Promise<{ label: string; result: unknown; options?: Options; show?: AppShow }> {
+  const r = await runRead0(name, b, input);
+  return { ...r, show: r.show ?? showFor(name) };
+}
+/** 只读工具查完，右侧应用区默认切到哪一块 */
+function showFor(name: string): AppShow | undefined {
+  if (name === 'read_passport') return { kind: 'records' };
+  if (name === 'list_shares') return { kind: 'manage', tab: 'share' };
+  if (name === 'list_bookings') return { kind: 'bookings' };
+  if (name === 'list_destinations') return { kind: 'dests' };
+  if (name === 'list_demo_library') return { kind: 'demolib' };
+  return undefined;
+}
+async function runRead0(name: string, b: OwnerBundle, input?: Record<string, unknown>): Promise<{ label: string; result: unknown; options?: Options; show?: AppShow }> {
+  if (name === 'list_activities') {
+    const k = String(input?.kind || ''); const kind = ACT_KINDS.includes(k) ? k : '';
+    const xs = ACTIVITIES.filter(a => !kind || a.kind === kind);
+    return { label: kind ? `翻了资源大厅里的「${kind}」` : '翻了资源大厅', result: xs.map(a => ({ act_id: actId(a), 类: a.kind, 名字: a.title, 大厅: portalOf(a.portal)?.hall, 简介: a.line, 拿到: a.gets })), show: { kind: 'acts', filter: kind || undefined } };
+  }
+  if (name === 'open_page') {
+    const pg = String(input?.page || ''); if (!PAGE_IDS.has(pg)) return { label: name, result: { error: `page 只能是：${[...PAGE_IDS].join(' / ')}` } };
+    return { label: pg === 'cover' ? '把本事翻到封面' : `把本事翻到「${pageDef(pg as PageId).title}」`, result: { ok: true, 已在右侧翻到: pg === 'cover' ? '封面' : pageDef(pg as PageId).title }, show: { kind: 'book', page: pg } };
+  }
+  if (name === 'open_claim') {
+    const no = s(input?.claim_no, 40); const it = b.items.find(x => x.claimNo === no);
+    if (!it) return { label: name, result: { error: '本事里没有这一条（claim_no 来自 read_passport）' } };
+    return { label: `翻到「${it.title || demoOption(it.demoKey || '')?.label || '这一条'}」`, result: { ok: true, 已在右侧翻到: pageDef(it.page).title }, show: { kind: 'book', claim: no } };
+  }
+  if (name === 'open_hall') {
+    const a = input?.act_id ? actOf(String(input.act_id)) : undefined;
+    if (a) { const p = portalOf(a.portal)!; return { label: `打开了「${a.title}」`, result: { ok: true, 已在右侧打开: a.title, 网址: a.url, 说明: '内嵌打开；那边要登录的话可以点「新窗口打开」' }, show: { kind: 'portal', key: p.key, url: a.url, title: a.title } }; }
+    const p = portalOf(String(input?.hall || '')); if (!p) return { label: name, result: { error: `hall 只能是：${PORTALS.map(x => x.key).join(' / ')}，或者传 act_id` } };
+    return { label: `打开了${p.hall}`, result: { ok: true, 已在右侧打开: p.hall, 网址: p.url }, show: { kind: 'portal', key: p.key } };
+  }
+  if (name === 'open_manage') {
+    const tab = String(input?.tab); if (!['add', 'share', 'me'].includes(tab)) return { label: name, result: { error: 'tab 只能是 add / share / me' } };
+    const t = tab === 'add' ? '加一条' : tab === 'share' ? '分享' : '定制';
+    return { label: `打开了「${t}」`, result: { ok: true, 已在右侧打开: t }, show: { kind: 'manage', tab: tab as 'add' | 'share' | 'me' } };
+  }
   if (name === 'read_passport') return { label: '看了一遍你的本事', result: readPassport(b) };
   if (name === 'list_shares') return { label: '看了分享记录', result: b.grants.length ? listShares(b) : { 说明: '还没分享过' } };
   if (name === 'list_bookings') return { label: '看了预约', result: b.bookings.length ? b.bookings.map(x => ({ 去处: DESTINATIONS.find(d => d.id === x.dest)?.title || x.dest, 选的: x.slot, 预约号: x.no, 时间: x.createdAt.slice(0, 16).replace('T', ' ') })) : { 说明: '还没有预约' } };
   if (name === 'list_destinations') return { label: '看了去认证的去处', result: destInfo() };
-  if (name === 'show_options') { const o = optionsFor(String(input?.kind), b); return o ? { label: '给你挑了几样', result: { 已在界面上弹出: o.title, 选项: o.items.map(x => x.title) }, options: o } : { label: name, result: { error: 'kind 只能是 destinations / demo_stamps / share_targets' } }; }
+  if (name === 'show_options') { const o = optionsFor(String(input?.kind), b); return o ? { label: '给你挑了几样', result: { 已在右侧展示: o.title, 选项: o.items.map(x => x.title) }, options: o, show: { kind: 'options', options: o } } : { label: name, result: { error: 'kind 只能是 destinations / demo_stamps / share_targets' } }; }
   if (name === 'list_demo_library') { const have = new Set(b.items.filter(i => i.source === 'demo').map(i => i.demoKey)); return { label: '翻了演示签章库', result: DEMO_LIB.map(o => ({ key: o.key, 名字: o.label, 页: pageDef(o.page).title, 简介: o.sub, 已在护照里: have.has(o.key) })) }; }
   return { label: name, result: { error: '没有这个工具' } };
 }
@@ -160,6 +210,11 @@ export function propose(c: Call, b: OwnerBundle): { confirm: Confirm } | { error
     if (i.visibility !== undefined) { if (!['self', 'grant', 'public'].includes(String(i.visibility))) return { error: 'visibility 只能是 self / grant / public' }; a.visibility = i.visibility; lines.push(`联系方式：${VISIBILITY[b.passport.visibility]} → ${VISIBILITY[i.visibility as Visibility]}`); }
     if (!lines.length) return { error: '没有要改的' };
     return mk('改身份页上的个人信息', lines, a);
+  }
+  if (c.name === 'remove_item') {
+    const it = b.items.find(x => x.claimNo === String(i.claim_no)); if (!it) return { error: '本事里没有这一条，或者它是别人签发的、删不了' };
+    const nm = it.source === 'demo' ? `${demoOption(it.demoKey || '')?.label || it.title}（演示签章）` : `${it.title}（本人自述）`;
+    return mk('从本事里删掉一条', [`条目：${nm}`, `在：${pageDef(it.page).title}`, '删了就不在本事里了，分享出去的链接里也看不到'], { claim_no: it.claimNo });
   }
   if (c.name === 'add_demo_stamp') {
     const o = demoOption(String(i.key)); if (!o) return { error: '演示签章库里没有这个 key' };
@@ -243,7 +298,7 @@ export const pendingIds = (h: Msg[]) => {
 };
 
 /* ---------- 一轮：模型说话 → 只读工具直接跑 → 碰到会改数据的工具就出确认卡停下 ---------- */
-export type SpriteEv = Ev | { t: 'confirm'; confirm: Confirm } | { t: 'options'; options: Options };
+export type SpriteEv = Ev | { t: 'confirm'; confirm: Confirm } | { t: 'options'; options: Options } | { t: 'tool_end'; id: string; name: string; label: string; show?: AppShow };
 export async function spriteTurn(history: Msg[], b: OwnerBundle, emit: (e: SpriteEv) => void): Promise<Msg[]> {
   const kit: AgentKit = { system: spriteSystem(b), tools: SPRITE_TOOLS, run: async (n, i) => runRead(n, b, i), org: '人才护照', task: `人才护照 · ${SPRITE_NAME}`, maxTokens: 1500 };
   const clean = makeScrubber(SPRITE_TOOLS);
@@ -271,7 +326,7 @@ export async function spriteTurn(history: Msg[], b: OwnerBundle, emit: (e: Sprit
       emit({ t: 'tool_start', id: c.id, name: c.name, input: c.input });
       const r = await runRead(c.name, b, (c.input || {}) as Record<string, unknown>);
       results.push({ id: c.id, name: c.name, content: JSON.stringify(r.result).slice(0, 8000), label: r.label });
-      emit({ t: 'tool_end', id: c.id, name: c.name, label: r.label });
+      emit({ t: 'tool_end', id: c.id, name: c.name, label: r.label, show: r.show } as SpriteEv);
       if (r.options) emit({ t: 'options', options: r.options });
     }
     added.push({ role: 'tool', results });

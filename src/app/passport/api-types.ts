@@ -58,3 +58,22 @@ export interface ShareBundle {
   items: ItemDTO[];
 }
 export type ShareFail = { ok: false; reason: 'invalid' | 'expired' | 'revoked'; at?: string };
+
+/** 签签弹给本人挑的一组资源卡：点了就把 say 当作本人的一句话发给签签 */
+export interface OptionItem { id: string; title: string; sub: string; gets?: string; time?: string; cost?: string; tag?: string; say: string }
+export interface Options { kind: string; title: string; items: OptionItem[] }
+/**
+ * 右侧应用区要展示什么（2026-12-07 主人：签签基本都能代劳，工具调用和结果在右侧应用区展示）。
+ * 签签每调一次工具，服务端（或演示脚本）带上一个 show，工作台的应用区就切到这一块。
+ */
+export type AppShow =
+  | { kind: 'book'; page?: string; claim?: string }          // 本事：翻到某页 / 某一张签（高亮）
+  | { kind: 'records' }                                       // 记录：按可信度排的全部签和章
+  | { kind: 'manage'; tab: 'add' | 'share' | 'me' }           // 加一条 / 分享 / 定制 的面板
+  | { kind: 'bookings' }                                      // 预约记录
+  | { kind: 'dests' }                                         // 去认证的去处
+  | { kind: 'acts'; filter?: string }                         // 资源大厅里的赛 · 课 · 证 · 岗 · 活
+  | { kind: 'demolib' }                                       // 演示签章库
+  | { kind: 'portal'; key: string; url?: string; title?: string }  // 内嵌打开某个大厅 / 活动
+  | { kind: 'options'; options: Options }                     // 弹给他挑的资源卡
+  | { kind: 'confirm'; id: string };                          // 等本人确认的那一张卡

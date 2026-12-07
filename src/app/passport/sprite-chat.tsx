@@ -13,23 +13,17 @@ import { Sprite, SPRITE_NAME, SPRITE_TITLE, type SpriteState } from './sprite';
 import type { Store } from './store';
 import type { Msg, Result } from '@/lib/ws/agent';
 import type { Claim } from './data';
+import type { AppShow, OptionItem, Options } from './api-types';
+import { DEMO_QUICK, demoPlan, type DemoStep } from './sprite-demo';
+export type { AppShow, OptionItem, Options };
 
 export interface Confirm { id: string; name: string; title: string; lines: string[]; action: Record<string, unknown> }
 /** 执行完的结果：content 接回给模型；summary 写在结果卡上；view 是「点击查看」要去的地方 */
 export type ResultView = { kind: 'claim'; id: string } | { kind: 'page'; key: string } | { kind: 'tab'; tab: 'get' | 'share' | 'me' } | { kind: 'cover' };
 export interface ExecResult { content: string; summary: string; view?: ResultView }
-export interface OptionItem { id: string; title: string; sub: string; gets?: string; time?: string; cost?: string; tag?: string; say: string }
-export interface Options { kind: string; title: string; items: OptionItem[] }
 type Card = Confirm & { status: 'ask' | 'busy' | 'done' | 'no'; note?: string };
-export const QUICK = ['总结一下我现在的竞争力', '我现在这个阶段该准备什么认证', '我的本事怎么用', '帮我写一句分享给 HR 的话'];
+export const QUICK = DEMO_QUICK;
 
-/* 演示护照（韩梅梅）的预写回答：都照着她护照里的数据写。她现在在「从业」这一段：工作第三年，转做经营分析大半年，也想过转科研 */
-const DEMO_ANSWERS: Record<string, string> = {
-  [QUICK[0]]: '说三点：\n① ATA AI 能力认证 Level 4，五个分项里「找出异常」4.6 最高，「把问题拆清楚」4.5 也稳；\n② 做过一道企业确认采纳的真活——某连锁零售的门店毛利异常排查，企业原话是「能直接拿去开会」；\n③ 从高二到现在一路的章都在：ATA 考过三次，大学先修和营地、校招实习、入职和换方向都盖了章，7 条履历里 6 条已经核对上，大三那段实习是实习单位在本事里亲自确认的。\n短板也写在本事里：「核对 AI 的结论」3.4，五项里最低。初级会计证书还只是本人自述，没核验。',
-  [QUICK[1]]: '你现在在「从业」这一段：工作第三年，转做经营分析大半年。我帮你盯着三件事：\n① ATA AI 能力签 2028.10 才到期，不急；但发展计划定了 2027.04 前复测，先把「核对 AI 的结论」从 3.4 补到 4.2，复测有望往上走一档；\n② 想在这一行站稳，再拿一枚企业认可的真活签，真活台的「供应商对账异常」正好对上你最强的「找出异常」；\n③ 你写过也在考虑转科研——那就先去实验室跟一个「会员消费行为」的课题，拿一枚科研章，两条路都不耽误。\n要我先帮你约 AI 能力认证复测吗？',
-  [QUICK[2]]: '你的本事由 ATA 签发和认证，升学、校招、企业、实验室这些场景平台来用、来盖章；它从高中一直跟你到职场。平常就三件事：\n① 自己做过的事，在「加一条」里写，会盖一枚本人章（本人自述，待核验）；\n② 别人签发的签——ATA 考试和认证、AI 百业体验、企业真活、单位确认的经历、实验室课题——去「去认证」里拿，拿到就贴进本事；\n③ 要给谁看，点「分享」，给谁、看哪几页、看几天都由你定，随时能撤回，对方每看一次都记在「查看记录」。\n哪张签快到期、到了新阶段该准备什么，我会先提醒你。',
-  [QUICK[3]]: '可以这样写：\n「您好，这是我的本事（ATA 认证）：ATA AI 能力认证 Level 4，做过某连锁零售的门店毛利异常排查并被企业采纳，履历经过核验。授权给您看身份、鉴真、ATA、真活和长处五页，14 天内有效。」\n要我按某个岗位再改一版吗？',
-};
 const GREET = `我是${SPRITE_NAME}，从高中到职场一直陪着你和你的本事：哪张认证快到期、这个阶段该准备什么、下一枚签去哪儿拿，都可以问我。也可以直接让我帮你加一条、改简介、生成分享链接——要改本事里的东西，我会先给你一张确认卡。`;
 
 /**
@@ -49,14 +43,43 @@ export function spriteNudge(demo: boolean, claims: Claim[]): Nudge | null {
 
 /** 模型偶尔还是会带 Markdown：气泡是纯文字，去掉加粗和标题符号 */
 const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '');
-type View = { kind: 'me' | 'ai' | 'tool'; text: string; key: string } | { kind: 'card'; card: Card; key: string } | { kind: 'result'; summary: string; view?: ResultView; key: string } | { kind: 'options'; options: Options; key: string };
+type View = { kind: 'me' | 'ai'; text: string; key: string } | { kind: 'tool'; text: string; key: string; id?: string; run?: boolean; show?: AppShow } | { kind: 'card'; card: Card; key: string } | { kind: 'result'; summary: string; view?: ResultView; key: string } | { kind: 'options'; options: Options; key: string };
 
 /** 和签签的对话历史（2026-12-07 主人：新对话是我和签签的 AI 交流，侧导航下半截是对话历史）：先存在这台设备的浏览器里，按护照号分开 */
-export interface Conv { id: string; title: string; at: number; views: View[]; msgs: Msg[] }
+export interface Conv { id: string; title: string; at: number; views: View[]; msgs: Msg[]; show?: AppShow | null }
 const convKey = (store: Store) => `bs:chats:${store.holder.passportNo || 'demo'}`;
 const newConvId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 function readConvs(k: string): Conv[] { try { const v = JSON.parse(window.localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 function writeConvs(k: string, v: Conv[]) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch { /* 写不进去就算了 */ } }
+
+/** 工具还在跑时那一行写什么 */
+const RUN: Record<string, string> = {
+  read_passport: '正在翻你的本事', list_shares: '正在看分享记录', list_bookings: '正在看预约', list_destinations: '正在看去认证的去处', list_demo_library: '正在翻演示签章库',
+  list_activities: '正在翻资源大厅', open_page: '正在翻页', open_claim: '正在找那一张签', open_hall: '正在打开大厅', open_manage: '正在打开面板', show_options: '正在挑几样给你',
+};
+/** 办好以后，右侧应用区切到哪一块 */
+export function resultShow(v: ResultView): AppShow {
+  if (v.kind === 'claim') return { kind: 'book', claim: v.id };
+  if (v.kind === 'page') return { kind: 'book', page: v.key };
+  if (v.kind === 'cover') return { kind: 'book', page: 'cover' };
+  return v.tab === 'get' ? { kind: 'bookings' } : { kind: 'manage', tab: v.tab === 'share' ? 'share' : 'me' };
+}
+/** 应用区里每一块的名字 */
+export function showTitle(sh: AppShow | null): string {
+  if (!sh) return '我的本事';
+  switch (sh.kind) {
+    case 'book': return '我的本事';
+    case 'records': return '记录 · 按可信度';
+    case 'manage': return sh.tab === 'add' ? '加一条' : sh.tab === 'share' ? '分享' : '定制';
+    case 'bookings': return '预约';
+    case 'dests': return '去认证';
+    case 'acts': return sh.filter ? `资源大厅 · ${sh.filter}` : '资源大厅';
+    case 'demolib': return '演示签章库';
+    case 'portal': return sh.title || '资源大厅';
+    case 'options': return sh.options.title;
+    case 'confirm': return '等你确认';
+  }
+}
 
 export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c: Confirm) => Promise<ExecResult>; onDone?: (c: Confirm, ok: boolean) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -65,6 +88,8 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<SpriteState>('idle');
   const [unread, setUnread] = useState(false);
+  const [show, setShow] = useState<AppShow | null>(null);   // 右侧应用区现在展示哪一块（签签每调一次工具就切过去）
+  const after = useRef(new Map<string, string>());          // 演示：确认卡办好以后签签说的那句
   const msgsRef = useRef<Msg[]>([]);
   const n = useRef(0);
   const key = () => `v${++n.current}`;
@@ -72,15 +97,31 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
   const setCard = (id: string, patch: Partial<Card>) => setViews(cur => cur.map(v => (v.kind === 'card' && v.card.id === id ? { ...v, card: { ...v.card, ...patch } } : v)));
   const happy = () => { setState('happy'); window.setTimeout(() => setState(s => (s === 'happy' ? 'idle' : s)), 2200); };
 
-  const demoReply = useCallback((text: string) => {
-    const ans = DEMO_ANSWERS[text] || `这是演示用的本事，${SPRITE_NAME}只会回答上面四个问题。登录后，${SPRITE_NAME}才能回答你自己的问题。`;
-    setBusy(true); setState('talk');
-    let i = 0; const chars = Array.from(ans);
+  /** 打字机：一段话一点点出来 */
+  const type = (ans: string) => new Promise<void>(done => {
+    setState('talk'); let i = 0; const chars = Array.from(ans);
     const t = window.setInterval(() => {
       i = Math.min(chars.length, i + 3); setLive(chars.slice(0, i).join(''));
-      if (i >= chars.length) { window.clearInterval(t); setLive(''); push({ kind: 'ai', text: ans, key: key() }); setBusy(false); setState('idle'); setUnread(true); }
-    }, 28);
-  }, []);
+      if (i >= chars.length) { window.clearInterval(t); setLive(''); push({ kind: 'ai', text: ans, key: key() }); done(); }
+    }, 24);
+  });
+  const wait = (ms: number) => new Promise(r => window.setTimeout(r, ms));
+  /** 演示：按剧本一步一步演（调工具 → 右侧应用区切过去 → 说话 → 确认卡） */
+  const runDemo = useCallback(async (steps: DemoStep[]) => {
+    setBusy(true);
+    for (const st of steps) {
+      if ('tool' in st) {
+        const k = key(); setState('think');
+        push({ kind: 'tool', text: `${SPRITE_NAME}${st.run}…`, key: k, run: true });
+        await wait(700);
+        setViews(cur => cur.map(v => (v.key === k ? { kind: 'tool', text: `${SPRITE_NAME}${st.label}`, key: k, show: st.show } : v)));
+        if (st.show) setShow(st.show);
+        await wait(250);
+      } else if ('say' in st) { await type(st.say); }
+      else { const id = `demo-${Date.now().toString(36)}`; after.current.set(id, st.after); push({ kind: 'card', card: { id, ...st.confirm, status: 'ask' }, key: key() }); setShow({ kind: 'confirm', id }); }
+    }
+    setBusy(false); setState('idle'); setUnread(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const call = useCallback(async (payload: { text?: string; results?: Result[] }) => {
     setBusy(true); setState('think'); setLive('');
@@ -99,10 +140,15 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
           if (!line.trim()) continue;
           let e: Record<string, unknown>; try { e = JSON.parse(line); } catch { continue; }
           if (e.t === 'text') { text += String(e.delta || ''); setLive(text); setState('talk'); }
-          else if (e.t === 'tool_start') { flush(); setState('think'); }
-          else if (e.t === 'tool_end') { push({ kind: 'tool', text: `${SPRITE_NAME}${String(e.label || '查了一下')}`, key: key() }); }
+          else if (e.t === 'tool_start') { flush(); setState('think'); push({ kind: 'tool', text: `${SPRITE_NAME}${RUN[String(e.name)] || '在查'}…`, key: `t-${String(e.id)}`, id: String(e.id), run: true }); }
+          else if (e.t === 'tool_end') {
+            const sh = (e.show as AppShow | undefined) || undefined;
+            const done: View = { kind: 'tool', text: `${SPRITE_NAME}${String(e.label || '查了一下')}`, key: `t-${String(e.id)}`, id: String(e.id), show: sh };
+            setViews(cur => (cur.some(v => v.key === done.key) ? cur.map(v => (v.key === done.key ? done : v)) : [...cur, done]));
+            if (sh) setShow(sh);
+          }
           else if (e.t === 'options') { flush(); push({ kind: 'options', options: e.options as Options, key: key() }); }
-          else if (e.t === 'confirm') { flush(); const c = e.confirm as Confirm; push({ kind: 'card', card: { ...c, status: 'ask' }, key: key() }); }
+          else if (e.t === 'confirm') { flush(); const c = e.confirm as Confirm; push({ kind: 'card', card: { ...c, status: 'ask' }, key: key() }); setShow({ kind: 'confirm', id: c.id }); }
           else if (e.t === 'added') { msgsRef.current = e.messages as Msg[]; setMsgs(msgsRef.current); }
           else if (e.t === 'error') { flush(); push({ kind: 'ai', text: String(e.message || '出错了'), key: key() }); }
         }
@@ -117,15 +163,17 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
     const text = raw.trim(); if (!text || busy) return;
     push({ kind: 'me', text, key: key() });
     setViews(cur => cur.map(v => (v.kind === 'card' && v.card.status === 'ask' ? { ...v, card: { ...v.card, status: 'no', note: '没点确认，改说别的了' } } : v)));
-    if (store.kind === 'demo') demoReply(text); else call({ text });
+    if (store.kind === 'demo') runDemo(demoPlan(text)); else call({ text });
   };
   const answer = async (c: Card, yes: boolean) => {
     if (c.status !== 'ask') return;
-    if (!yes) { setCard(c.id, { status: 'no', note: '算了' }); onDone?.(c, false); call({ results: [{ id: c.id, name: c.name, content: JSON.stringify({ declined: true }) }] }); return; }
+    const demo = store.kind === 'demo';
+    if (!yes) { setCard(c.id, { status: 'no', note: '算了' }); onDone?.(c, false); if (demo) { setShow(null); runDemo([{ say: '好，先不动。想改主意了再跟我说。' }]); } else call({ results: [{ id: c.id, name: c.name, content: JSON.stringify({ declined: true }) }] }); return; }
     setCard(c.id, { status: 'busy' });
     let content: string, ok = true;
-    try { const r = await exec(c); content = r.content; setCard(c.id, { status: 'done', note: '办好了' }); push({ kind: 'result', summary: r.summary, view: r.view, key: key() }); happy(); } catch (e) { ok = false; content = JSON.stringify({ error: (e as Error).message }); setCard(c.id, { status: 'no', note: `没办成：${(e as Error).message}` }); }
+    try { const r = await exec(c); content = r.content; setCard(c.id, { status: 'done', note: '办好了' }); push({ kind: 'result', summary: r.summary, view: r.view, key: key() }); if (r.view) setShow(resultShow(r.view)); happy(); } catch (e) { ok = false; content = JSON.stringify({ error: (e as Error).message }); setCard(c.id, { status: 'no', note: `没办成：${(e as Error).message}` }); }
     onDone?.(c, ok);
+    if (demo) { runDemo([{ say: ok ? (after.current.get(c.id) || '办好了。') : '没办成，稍后再试一次。' }]); return; }
     call({ results: [{ id: c.id, name: c.name, content }] });
   };
   // ---- 对话历史 ----
@@ -137,16 +185,16 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
     if (busy || !views.length) return;
     const first = views.find(v => v.kind === 'me') as { text?: string } | undefined;
     const title = String(first?.text || '新对话').replace(/\s+/g, ' ').slice(0, 26);
-    setConvs(cur => { const next = [{ id: convId, title, at: Date.now(), views, msgs: msgsRef.current }, ...cur.filter(c => c.id !== convId)].slice(0, 40); writeConvs(ck, next); return next; });
+    setConvs(cur => { const next = [{ id: convId, title, at: Date.now(), views, msgs: msgsRef.current, show }, ...cur.filter(c => c.id !== convId)].slice(0, 40); writeConvs(ck, next); return next; });
   }, [views, busy]); // eslint-disable-line react-hooks/exhaustive-deps
-  const newChat = () => { if (busy) return; setViews([]); setMsgs([]); msgsRef.current = []; setLive(''); setConvId(newConvId()); };
+  const newChat = () => { if (busy) return; setViews([]); setMsgs([]); msgsRef.current = []; setLive(''); setShow(null); setConvId(newConvId()); };
   const openConv = (id: string) => {
     if (busy) return;
     const c = convs.find(x => x.id === id); if (!c) return;
-    n.current = c.views.length + 1000; setViews(c.views); setMsgs(c.msgs); msgsRef.current = c.msgs; setLive(''); setConvId(id);
+    n.current = c.views.length + 1000; setViews(c.views); setMsgs(c.msgs); msgsRef.current = c.msgs; setLive(''); setShow(c.show || null); setConvId(id);
   };
   const removeConv = (id: string) => { setConvs(cur => { const next = cur.filter(c => c.id !== id); writeConvs(ck, next); return next; }); if (id === convId) newChat(); };
-  return { msgs, views, live, busy, state, unread, setUnread, send, answer, convId, convs, newChat, openConv, removeConv };
+  return { msgs, views, live, busy, state, unread, setUnread, send, answer, convId, convs, newChat, openConv, removeConv, show, setShow };
 }
 export type SpriteChat = ReturnType<typeof useSpriteChat>;
 
@@ -160,7 +208,8 @@ export function SpriteFab({ chat, onOpen }: { chat: SpriteChat; onOpen: () => vo
 }
 
 /** 签签对话正文：手机上包在侧滑 Sheet 里，宽屏工作台里直接嵌在对话区（2026-12-07 主人：本事做成以签签为主的工作台） */
-export function SpriteChatBody({ chat, demo, onView, onRes }: { chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void; onRes: (o: Options) => void }) {
+/** onShow：宽屏工作台里传进来——工具那一行、结果卡、资源卡都改成在右侧应用区展示 */
+export function SpriteChatBody({ chat, demo, onView, onRes, onShow }: { chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void; onRes: (o: Options) => void; onShow?: (s: AppShow) => void }) {
   const [text, setText] = useState('');
   const setRes = onRes;
   const log = useRef<HTMLDivElement>(null);
@@ -169,23 +218,28 @@ export function SpriteChatBody({ chat, demo, onView, onRes }: { chat: SpriteChat
         <div className="tp-chat">
     <div className="tp-chat-head">
       <Sprite state={chat.busy && !chat.live ? 'think' : chat.live ? 'talk' : chat.state} />
-      <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示用的本事：先回答四个常见问题' : '一直陪着你和你的本事，要改什么先给你确认'}</span></div>
+      <div><b>{SPRITE_TITLE}</b><span>{demo ? '演示：查、翻页、开大厅、换封面、分享、加一条，都能让我代劳' : '查、翻、开大厅、改、分享，都能让我代劳；要改什么先给你确认'}</span></div>
     </div>
     <div className="tp-chat-log" ref={log} aria-live="polite">
       <div className="tp-msg ai">{GREET}</div>
       {chat.views.map(v => v.kind === 'card'
         ? <ConfirmCard key={v.key} c={v.card} onAnswer={yes => chat.answer(v.card, yes)} />
         : v.kind === 'result'
-          ? <div key={v.key} className="tp-result"><i aria-hidden>✓</i><div><b>{v.summary}</b>{v.view && <button type="button" className="tp-link-btn" onClick={() => onView(v.view!)}>点击查看 ›</button>}</div></div>
+          ? <div key={v.key} className="tp-result"><i aria-hidden>✓</i><div><b>{v.summary}</b>{v.view && <button type="button" className="tp-link-btn" onClick={() => (onShow ? onShow(resultShow(v.view!)) : onView(v.view!))}>{onShow ? '在右边看 ›' : '点击查看 ›'}</button>}</div></div>
           : v.kind === 'options'
-            ? <div key={v.key} className="tp-optcard"><div><b>{v.options.title}</b><span>{SPRITE_NAME}挑了 {v.options.items.length} 样，选一个</span></div><button type="button" className="tp-btn v sm" onClick={() => setRes(v.options)}>打开看看</button></div>
-            : <div key={v.key} className={`tp-msg ${v.kind}`}>{v.text}</div>)}
+            ? <div key={v.key} className="tp-optcard"><div><b>{v.options.title}</b><span>{SPRITE_NAME}挑了 {v.options.items.length} 样，选一个</span></div><button type="button" className="tp-btn v sm" onClick={() => (onShow ? onShow({ kind: 'options', options: v.options }) : setRes(v.options))}>{onShow ? '在右边挑' : '打开看看'}</button></div>
+            : v.kind === 'tool'
+              ? <div key={v.key} className={`tp-msg tool${v.run ? ' run' : ''}${v.show ? ' has' : ''}${v.show && chat.show === v.show ? ' on' : ''}`}>
+                  <i aria-hidden>{v.run ? '' : '✓'}</i><span>{v.text}</span>
+                  {v.show && onShow && <button type="button" onClick={() => onShow(v.show!)}>在右边 ›</button>}
+                </div>
+              : <div key={v.key} className={`tp-msg ${v.kind}`}>{v.text}</div>)}
       {chat.live && <div className="tp-msg ai">{plain(chat.live)}</div>}
       {chat.busy && !chat.live && <div className="tp-msg tool">{SPRITE_NAME}正在翻你的本事…</div>}
     </div>
     <div className="tp-quick">{QUICK.map(q => <button type="button" key={q} disabled={chat.busy} onClick={() => chat.send(q)}>{q}</button>)}</div>
     <div className="tp-chat-in">
-      <textarea className="tp-input" rows={1} value={text} maxLength={800} placeholder={demo ? `登录后${SPRITE_NAME}才能回答你自己的问题` : `问${SPRITE_NAME}，或者让她帮你办点事`}
+      <textarea className="tp-input" rows={1} value={text} maxLength={800} placeholder={demo ? '演示里试试：换个封面、打开赛课大厅、给 HR 生成分享链接、加一条经历' : `问${SPRITE_NAME}，或者让她帮你办点事`}
         onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); chat.send(text); setText(''); } }} />
       <button type="button" className="tp-btn v sm" disabled={chat.busy || !text.trim()} onClick={() => { chat.send(text); setText(''); }}>发送</button>
     </div>

@@ -9,7 +9,7 @@
  * 能去认证预约；能生成分享链接、看查看记录、撤回授权。第一次打开有领取仪式和几步引导。
  */
 import { linkedToClaim } from './linked';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AVATAR_COLORS, CLAIMS, DESTINATIONS, LEVELS, PAGES, VISIBILITY,
   pageDef, type Claim, type Destination, type Grant, type PageId, type Profile, type Visibility,
@@ -26,9 +26,9 @@ import { Onboarding, type OnboardStage } from './onboard';
 import { AvatarPicker } from './avatar';
 import { COVERS, MOTTO_MAX, PAPERS, PATTERNS, lookVars, type CoverPattern, type CoverTheme, type Look, type PaperTheme } from './themes';
 import type { OwnerBundle } from './api-types';
-import { QUICK, SpriteFab, SpriteSheet, spriteNudge, useSpriteChat, type Confirm, type ExecResult, type ResultView } from './sprite-chat';
+import { QUICK, SpriteFab, SpriteSheet, spriteNudge, useSpriteChat, type AppShow, type Confirm, type ExecResult, type ResultView } from './sprite-chat';
 import { Sprite, SPRITE_NAME } from './sprite';
-import { BookIndex, BookView, ChatView, HallsView, ManageView, WbNav, useWide, type ManageTab, type WbView } from './workbench';
+import { AppActs, AppConfirm, AppOptions, AppPortal, BookIndex, BookView, ChatView, HallsView, ManageView, Records, WbNav, useWide, type ManageTab, type WbView } from './workbench';
 import { PortalFrame, portalOf, type Portal } from './portals';
 
 type Tab = 'book' | 'add' | 'get' | 'share' | 'me';
@@ -156,6 +156,7 @@ function OwnerView({ store }: { store: Store }) {
     if (c.name === 'create_share') { const m = await store.createShare({ to: String(a.to), pages: a.pages as PageId[], days: Number(a.days) }); return { content: done({ 结果: '分享链接生成好了', 链接: m.url, 到期: fmtDay(m.createdAt + m.days * 86400000) }), summary: `已生成给「${m.to}」的分享，${m.days} 天有效`, view: { kind: 'tab', tab: 'share' } }; }
     if (c.name === 'revoke_share') { const g = store.grants.find(x => x.id === a.share_id); if (!g) throw new Error('没有这条分享'); await store.revoke(g); return { content: done({ 结果: `已撤回给「${g.to}」的授权` }), summary: `已撤回「${g.to}」的授权`, view: { kind: 'page', key: 'access' } }; }
     if (c.name === 'book_destination') { const b = await store.book(String(a.dest), String(a.slot)); const d = DESTINATIONS.find(x => x.id === a.dest); return { content: done({ 结果: '预约好了', 预约号: b.no }), summary: `已预约：${d?.title || ''} · ${b.slot}`, view: { kind: 'tab', tab: 'get' } }; }
+    if (c.name === 'remove_item') { const id = String(a.claim_no); const nm = claims.get(id)?.title || '这一条'; await store.removeItem(id); return { content: done({ 结果: `已从本事里删掉「${nm}」` }), summary: `已删掉「${nm}」`, view: { kind: 'page', key: 'self' } }; }
     if (c.name === 'request_verify') { await store.requestVerify(String(a.claim_no)); return { content: done({ 结果: '已申请平方核验' }), summary: '已申请平方核验', view: { kind: 'claim', id: String(a.claim_no) } }; }
     throw new Error('这件事签签还不会办');
   };
@@ -170,6 +171,23 @@ function OwnerView({ store }: { store: Store }) {
     setIndex(Math.max(0, i)); setFlash(true); window.setTimeout(() => setFlash(false), 1800);
   };
   const chat = useSpriteChat({ store, exec: execSprite });
+  /** 签签调了工具：本事要翻页的就翻过去（高亮那一张）；在「我的本事」里时，要展示别的东西就切回对话、在右侧应用区展示 */
+  const sh = chat.show;
+  useEffect(() => {
+    if (!sh) return;
+    if (sh.kind !== 'book') { if (wide) setView(v => (v === 'book' ? 'chat' : v)); return; }
+    if (sh.claim) {
+      // 刚加的一条可能还没出现在页里：交给 jump 等它出现；已经在的（含演示本事里本来就有的签），直接翻到它所在那一页
+      const id = sh.claim; const at = sheets.findIndex(x => x.ids.includes(id));
+      const pg = claims.get(id)?.page; const byPage = pg ? sheets.findIndex(x => x.key === pg || x.key.startsWith(`${pg}-`)) : -1;
+      if (at >= 0 || byPage >= 0) setIndex(1 + (at >= 0 ? at : byPage)); else setJump(id);
+      setFresh(id); setFlash(at < 0); window.setTimeout(() => { setFresh(f => (f === id ? null : f)); setFlash(false); }, 2800); return;
+    }
+    if (sh.page) {
+      const pg = sh.page; const i = pg === 'cover' ? 0 : 1 + sheets.findIndex(x => x.key === pg || x.key.startsWith(`${pg}-`));
+      setIndex(Math.max(0, i)); setFlash(true); window.setTimeout(() => setFlash(false), 1800);
+    }
+  }, [sh]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 签签的主动提醒：护照首页顶上一张小卡，点开进对话、直接问「这个阶段该准备什么」 */
   const [nudgeOff, setNudgeOff] = useState(false);
   const nudge = useMemo(() => spriteNudge(holder.demo, [...claims.values()]), [holder.demo, claims]);
@@ -188,6 +206,35 @@ function OwnerView({ store }: { store: Store }) {
     );
     const ask = (q: string) => { setView('chat'); chat.newChat(); window.setTimeout(() => chat.send(q), 0); };
     const portal = go;
+    const manageNode = (t: 'add' | 'share' | 'me') => t === 'add'
+      ? <AddPanel store={store} onAdd={a => { addSelf(a); chat.setShow(null); }} onOpen={id => { chat.setShow({ kind: 'book', claim: id }); }} />
+      : t === 'share' ? <SharePanel store={store} onRevoke={revoke} onLog={() => chat.setShow({ kind: 'book', page: 'access' })} say={say} />
+        : <ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
+          onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
+          onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} />;
+    /** 右侧应用区：签签每一步的结果 */
+    const renderShow = (x: AppShow | null): React.ReactNode => {
+      if (!x || x.kind === 'book') return bookNode(150);
+      if (x.kind === 'records') return <div className="wb-app-pad"><Records claims={all} onOpen={setOpen} /></div>;
+      if (x.kind === 'manage') return <div className="wb-app-pad wb-panel">{manageNode(x.tab)}</div>;
+      if (x.kind === 'acts') return <AppActs filter={x.filter} onGo={pt => chat.setShow({ kind: 'portal', key: pt.key, url: pt.url, title: pt.hall })} />;
+      if (x.kind === 'portal') { const pt = portalOf(x.key); return pt ? <AppPortal key={x.url || pt.url} p={{ ...pt, hall: x.title || pt.hall, url: x.url || pt.url }} /> : null; }
+      if (x.kind === 'options') return <AppOptions options={x.options} onPick={it => chat.send(it.say)} />;
+      if (x.kind === 'demolib') return <div className="wb-app-pad wb-panel"><DemoLibList store={store} onPick={o => { addDemo(o); chat.setShow(null); }} onOpen={id => chat.setShow({ kind: 'book', claim: id })} /></div>;
+      if (x.kind === 'bookings') return <div className="wb-app-pad wb-panel"><GetPanel store={store} onLib={() => chat.setShow({ kind: 'demolib' })} say={say} /></div>;
+      if (x.kind === 'dests') return <div className="wb-app-pad wb-panel"><GetPanel store={store} onLib={() => chat.setShow({ kind: 'demolib' })} say={say} /></div>;
+      if (x.kind === 'confirm') {
+        const v = chat.views.find(w => w.kind === 'card' && w.card.id === x.id);
+        const card = v && v.kind === 'card' ? v.card : undefined;
+        let preview: React.ReactNode = null;
+        if (card?.name === 'update_look') {
+          const lk = { ...holder.look, ...(card.action as Partial<Look>) };
+          preview = <div className="wb-cf-cover" style={lookVars(lk)}><Cover owner={`${holder.name} 的本事`} look={lk} /></div>;
+        }
+        return <div className="wb-app-pad"><AppConfirm card={card} preview={preview} onAnswer={yes => card && chat.answer(card, yes)} /></div>;
+      }
+      return bookNode(150);
+    };
     return (
       <HolderProvider holder={holder}>
         <div className="tp-root wb-root" style={lookVars(holder.look)}>
@@ -196,7 +243,7 @@ function OwnerView({ store }: { store: Store }) {
               count={all.filter(c => c.page !== 'id' && c.page !== 'access').length} collapsed={navMin} onCollapse={() => setNavMin(x => !x)}
               demoTag={holder.demo ? <span className="tp-demo-tag wb-tag">演示数据</span> : <span className="tp-demo-tag beta wb-tag">内测</span>} />
             <main className="wb-main">
-              {view === 'chat' && <ChatView chat={chat} demo={holder.demo} name={profile.nickname || holder.name} onView={viewResult} book={bookNode(150)} bookTitle={pages[safeIndex]?.tab || ''}
+              {view === 'chat' && <ChatView chat={chat} demo={holder.demo} name={profile.nickname || holder.name} onView={viewResult} render={renderShow}
                 onFullBook={() => setView('book')} onGo={() => setView('halls')} onPortal={goKey} />}
               {view === 'book' && <BookView book={bookNode(110)} chat={chat} demo={holder.demo} onView={viewResult} />}
               {view === 'manage' && <ManageView tab={mtab} onTab={setMtab} claims={all} onOpen={setOpen} onAsk={ask}
@@ -277,6 +324,30 @@ function OwnerView({ store }: { store: Store }) {
 }
 
 /* ---------- 演示签章库：点一个就盖 / 贴进护照对应的页 ---------- */
+/** 演示签章库（应用区里那一块）：和抽屉同一份数据，贴了就翻到本事里那一张 */
+function DemoLibList({ store, onPick, onOpen }: { store: Store; onPick: (o: DemoOption) => void; onOpen: (id: string) => void }) {
+  const have = new Map(store.demos.map(d => [d.key, d]));
+  return (
+    <>
+      <p className="tp-card-p" style={{ margin: '0 0 10px' }}>先拿演示的签和章把本事填起来看看效果。它们都标着「演示」，不是真的签发。</p>
+      <div className="tp-mini-list">
+        {DEMO_LIB.map(o => {
+          const on = have.get(o.key);
+          return (
+            <div key={o.key} className="tp-mini tp-lib-row">
+              <svg viewBox="-12 -12 24 24" width="24" height="24" aria-hidden><Icon kind={o.icon} x={0} y={0} s={o.icon === 'ata' ? 18 : 16} col={o.color} /></svg>
+              <div><b>{o.label}<span className="tp-dtag">演示</span>{rarityOf(o) && <span className={`tp-rtag ${o.finish}`}>{rarityOf(o)}</span>}</b><span>{pageDef(o.page).title} · {o.sub}</span></div>
+              {on
+                ? <button type="button" className="tp-btn ghost sm" onClick={() => onOpen(on.id)}>看看</button>
+                : <button type="button" className="tp-btn v sm" onClick={() => onPick(o)}>{o.form === 'stamp' ? '盖进去' : o.form === 'strength' ? '放进去' : '贴进去'}</button>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function DemoLibSheet({ store, filter, onPick, onClose }: { store: Store; filter: PageId | 'all'; onPick: (o: DemoOption) => void; onClose: () => void }) {
   const [f, setF] = useState<PageId | 'all'>(filter);
   const have = new Map(store.demos.map(d => [d.key, d]));
