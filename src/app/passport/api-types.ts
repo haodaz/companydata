@@ -59,12 +59,12 @@ export interface ShareBundle {
 }
 export type ShareFail = { ok: false; reason: 'invalid' | 'expired' | 'revoked'; at?: string };
 
-/** 签签弹给本人挑的一组资源卡：点了就把 say 当作本人的一句话发给签签 */
+/** 本本弹给本人挑的一组资源卡：点了就把 say 当作本人的一句话发给本本 */
 export interface OptionItem { id: string; title: string; sub: string; gets?: string; time?: string; cost?: string; tag?: string; say: string }
 export interface Options { kind: string; title: string; items: OptionItem[] }
 /**
- * 右侧应用区要展示什么（2026-12-07 主人：签签基本都能代劳，工具调用和结果在右侧应用区展示）。
- * 签签每调一次工具，服务端（或演示脚本）带上一个 show，工作台的应用区就切到这一块。
+ * 右侧应用区要展示什么（2026-12-07 主人：本本基本都能代劳，工具调用和结果在右侧应用区展示）。
+ * 本本每调一次工具，服务端（或演示脚本）带上一个 show，工作台的应用区就切到这一块。
  */
 export type AppShow =
   | { kind: 'book'; page?: string; claim?: string }          // 本事：翻到某页 / 某一张签（高亮）
@@ -76,4 +76,5 @@ export type AppShow =
   | { kind: 'demolib' }                                       // 演示签章库
   | { kind: 'portal'; key: string; url?: string; title?: string }  // 内嵌打开某个大厅 / 活动
   | { kind: 'options'; options: Options }                     // 弹给他挑的资源卡
-  | { kind: 'confirm'; id: string };                          // 等本人确认的那一张卡
+  | { kind: 'confirm'; id: string }                         // 等本人确认的那一张卡
+  | { kind: 'collect'; set?: string };                       // 收藏册：每家合作方的签和章，看哪些点亮了                          // 等本人确认的那一张卡

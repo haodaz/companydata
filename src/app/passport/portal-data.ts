@@ -1,6 +1,6 @@
 /**
  * 去拿新本事的去处：五个大厅（PORTALS）和大厅里具体的赛 · 课 · 证 · 岗 · 活（ACTIVITIES）。
- * 纯数据，前端（portals.tsx、工作台）和签签服务端（src/lib/passport-sprite.ts）共用。
+ * 纯数据，前端（portals.tsx、工作台）和本本服务端（src/lib/passport-sprite.ts）共用。
  */
 import type { PageId } from './data';
 

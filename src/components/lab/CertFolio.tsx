@@ -156,7 +156,7 @@ function Issuers({ size = '5.2cqi' }: { size?: string }) {
 }
 
 // ── 第 1 页：证书 ──
-function PageCert({ d }: { d: FolioData }) {
+export function PageCert({ d }: { d: FolioData }) {
   return (
     <div className="pg pg-paper">
       <div className="pg-frame" />
@@ -229,7 +229,7 @@ function PageCert({ d }: { d: FolioData }) {
 }
 
 // ── 第 2 页：画作（全息职业场景 + 人物 + 社会价值） ──
-function PageArt({ d }: { d: FolioData }) {
+export function PageArt({ d }: { d: FolioData }) {
   const a = d.art;
   return (
     <div className="pg" style={{ background: '#0b0d26', color: '#fff' }}>
@@ -592,3 +592,6 @@ export function MiniCover({ role, title, slot, band, name, empty, day, locked, c
     </button>
   );
 }
+
+/** 本事（/passport）把百业证书的证书页 + 全息画页当作本子里的一个跨页（2026-12-07），共用这一份样式 */
+export const FOLIO_CSS = CSS;

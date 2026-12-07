@@ -1,5 +1,5 @@
 /**
- * 护照精灵「签签」· 服务端（2026-11-17）：带工具调用的智能体，只看、只动本人这一本护照。
+ * 护照精灵「本本」· 服务端（2026-11-17）：带工具调用的智能体，只看、只动本人这一本护照。
  * 模型调用复用 AI 工作台的多厂商适配（src/lib/ws/agent.ts 的 stepOnce），默认和 /invest 一样「阿里优先、Claude 保底」，环境变量 PASSPORT_MODEL / PASSPORT_FALLBACK_MODEL 可换。
  *
  * 工具分两类：
@@ -19,6 +19,7 @@ import { cleanPages } from '@/lib/passport';
 import { COVERS, MOTTO_MAX, PAPERS, PATTERNS, cleanMotto, isCover, isPaper, isPattern } from '@/app/passport/themes';
 import type { AppShow, OptionItem, Options, OwnerBundle } from '@/app/passport/api-types';
 import { ACTIVITIES, PORTALS, actId, actOf, portalOf } from '@/app/passport/portal-data';
+import { SETS } from '@/app/passport/collect';
 export type { OptionItem, Options };
 
 export const SPRITE_MODELS = [process.env.PASSPORT_MODEL || 'qwen3.7-plus', process.env.PASSPORT_FALLBACK_MODEL || 'claude-opus-5-5'];
@@ -49,6 +50,7 @@ export const SPRITE_TOOLS: Anthropic.Tool[] = [
   tool('open_claim', '在右侧应用区翻到某一张签 / 章并高亮。claim_no 来自 read_passport。', { claim_no: str }, ['claim_no']),
   tool('open_hall', `在右侧应用区内嵌打开一个资源大厅或其中一项活动，让他直接去报名、体验、接题。hall：${PORTALS.map(p => `${p.key}=${p.hall}`).join('、')}；或者传 act_id（来自 list_activities）打开那一项。`, { hall: str, act_id: str }),
   tool('open_manage', '在右侧应用区打开本事管理的面板，让他自己填或者看：add=加一条（表单）、share=分享（生成链接、看分享和撤回）、me=定制（昵称简介、联系方式、证件照上传、封面纸张）。上传证件照这种要他自己动手的事，就打开 me。', { tab: str }, ['tab']),
+  tool('open_collection', `在右侧应用区打开收藏册：每家合作方给的签和章长得不一样（ATA 官方签证章、AI 百业职业闪卡、赛课邮票、赛氪奖章、真活工单票根），看哪些已经点亮、哪些还能去拿。set 可选：${SETS.map(x => `${x.id}=${x.partner}`).join('、')}。`, { set: str }),
   tool('show_options', '需要本人做选择时用：在界面上弹出一个可选资源的抽屉让他点选。kind：destinations 去认证的去处 / demo_stamps 演示签章库里还没加的 / share_targets 分享给谁。只在要他选的时候用；他点选后会用一句话告诉你选了什么，你再调对应的工具。', { kind: str }, ['kind']),
   tool('add_self_item', '在「本人填写」页加一条本人自述（会盖一枚本人章，状态是本人自述 · 待核验）。kind：exp 经历 / work 作品 / cert 证书。title 盖在章上，最好 6 个字以内。verify=true 表示同时申请平方核验。', { kind: str, title: str, org: str, date: str, link: str, verify: bool }, ['kind', 'title']),
   tool('update_profile', '改身份页上的昵称（≤10 字）、一句话简介（≤60 字）、联系方式可见范围（self 仅自己可见 / grant 授权后可见 / public 公开）。只传要改的。', { nickname: str, bio: str, visibility: str }),
@@ -174,6 +176,11 @@ async function runRead0(name: string, b: OwnerBundle, input?: Record<string, unk
     if (a) { const p = portalOf(a.portal)!; return { label: `打开了「${a.title}」`, result: { ok: true, 已在右侧打开: a.title, 网址: a.url, 说明: '内嵌打开；那边要登录的话可以点「新窗口打开」' }, show: { kind: 'portal', key: p.key, url: a.url, title: a.title } }; }
     const p = portalOf(String(input?.hall || '')); if (!p) return { label: name, result: { error: `hall 只能是：${PORTALS.map(x => x.key).join(' / ')}，或者传 act_id` } };
     return { label: `打开了${p.hall}`, result: { ok: true, 已在右侧打开: p.hall, 网址: p.url }, show: { kind: 'portal', key: p.key } };
+  }
+  if (name === 'open_collection') {
+    const set = SETS.find(x => x.id === String(input?.set || '')); const roles = (b.linked || []).map(l => l.role);
+    const lit = SETS.map(x => ({ 哪家: x.partner, 系列: x.name, 点亮: x.items.filter(it => roles.some(r => r && (r.includes(it.name) || it.name.includes(r)))).map(it => it.name), 共: x.items.length, 画像多一层: x.facet, 概念平台: x.concept || undefined }));
+    return { label: set ? `翻开了收藏册 · ${set.partner}` : '翻开了收藏册', result: { 已在右侧打开: '收藏册', 各家: lit }, show: { kind: 'collect', set: set?.id } };
   }
   if (name === 'open_manage') {
     const tab = String(input?.tab); if (!['add', 'share', 'me'].includes(tab)) return { label: name, result: { error: 'tab 只能是 add / share / me' } };

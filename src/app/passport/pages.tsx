@@ -1,6 +1,8 @@
 'use client';
 
 /** 护照的每一页：身份页、本人填写、鉴真签、ATA、体验签、真活签、长处与发展、足迹、查看记录，外加封住的页。 */
+import { BaiyeCertPage, demoBaiyeFolio, linkedFolio } from './baiye-cert';
+import type { LinkedDTO } from './api-types';
 import { PORTALS, PortalPage } from './portals';
 import React from 'react';
 import {
@@ -12,6 +14,7 @@ import { addedToClaim, type AddedItem } from './lib';
 import { mrzLine2, mrzName, useHolder, type HolderInfo } from './holder';
 
 export interface PageCtx {
+  linked?: LinkedDTO[];   // 从 AI 百业接进来的证书：体验签后面夹进百业的证书页 + 全息画页
   claims: Map<string, Claim>;
   profile: Profile;
   added: AddedItem[];
@@ -25,7 +28,7 @@ export interface PageCtx {
   onGo?: (key: string) => void;       // 护照里的空页入口（ATA 考试 / AI 百业 / 赛课 / 真活）：宽屏内嵌打开，没有就开新窗口
   maxAdded?: number;
   writeIn?: boolean;                  // 第一次引导：身份页逐项写出来
-  reveal?: Set<RevealKey>;            // 签签引导：问一句、显影一块（不给就全显示）
+  reveal?: Set<RevealKey>;            // 本本引导：问一句、显影一块（不给就全显示）
 }
 
 /* ---------- 查看记录 → 一条 claim（谁、看哪几页、几天、状态） ---------- */
@@ -174,7 +177,7 @@ function EntriesPage({ sheet, ctx }: { sheet: EntrySheet; ctx: PageCtx }) {
         return (
           <div key={b.stage} className={`tp-band${b.stage === 'next' ? ' next' : ''}`} style={{ top: `${b.y}%`, ['--c' as string]: s.color }}>
             <b>{s.name}</b><span>{s.years}</span><i /><em>{s.note}</em>
-            {b.stage === 'next' && <div className="tp-band-slot"><span>还没盖章</span><small>到了下一段，企业、实验室这些场景平台会在这里盖一枚章；签签会提前告诉你该准备什么</small></div>}
+            {b.stage === 'next' && <div className="tp-band-slot"><span>还没盖章</span><small>到了下一段，企业、实验室这些场景平台会在这里盖一枚章；本本会提前告诉你该准备什么</small></div>}
           </div>
         );
       })}
@@ -420,6 +423,11 @@ export function buildSheets(o: { holder: HolderInfo; ctx: PageCtx; demos: Claim[
       // 演示护照：排版页之外的签（比如赛氪的竞赛签）接着排成签证页
       const extra = holder.demo ? [...ctx.claims.values()].filter(c => c.page === d.id && c.visa && !c.demo && !c.linked && c.id !== LAYOUT[d.id]?.visa?.claim && !mine.some(x => x.id === c.id)) : [];
       chunk([...extra, ...mine.filter(c => c.visa)], 2).forEach(cs => { part += 1; push(d, part, cs.map(c => c.id), <VisaSheet claims={cs} ctx={ctx} />); });
+      // 百业证书夹进本子（2026-12-07 主人：百业的证书很漂亮，变成本本里的一部分）：证书页 + 全息画页各一页
+      if (d.id === 'exp') {
+        const folios = holder.demo ? [demoBaiyeFolio(holder.name)] : (ctx.linked || []).map(l => linkedFolio(l, holder.name));
+        folios.forEach(f => { part += 1; push(d, part, [], <BaiyeCertPage d={f} side="cert" />); part += 1; push(d, part, [], <BaiyeCertPage d={f} side="art" />); });
+      }
       // 本人的护照：这一类签的最后，各有一页空页——去拿新本事的入口（2026-12-07 主人）
       if (ctx.owner) PORTALS.filter(pt => pt.page === d.id).forEach(pt => { part += 1; push(d, part, [], <PortalPage p={pt} onGo={ctx.onGo} />); });
     } else {

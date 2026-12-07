@@ -533,7 +533,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 }
 
 /* ======================================================================
- * 护照精灵「签签」：四个状态，CSS 控制
+ * 护照精灵「本本」：四个状态，CSS 控制
  * ====================================================================== */
 .tp-sp { display: block; width: 100%; height: auto; overflow: visible; }
 .tp-sp * { transform-box: fill-box; }
@@ -567,7 +567,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .tp-sp.happy .sp-stars > * { animation-duration: 1.1s; }
 .tp-sp.head .sp-stars { display: none; }
 
-/* 右下角入口：签签的头像小圆窗，带一点呼吸光；不挡底部导航 */
+/* 右下角入口：本本的头像小圆窗，带一点呼吸光；不挡底部导航 */
 .tp-sp-fab { position: fixed; z-index: 25; right: max(14px, calc(50% - 206px)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: radial-gradient(circle at 40% 30%, #FFFDF6, #F3EAFF 70%); box-shadow: 0 6px 18px rgba(91, 75, 219, .28), 0 0 0 2px #fff; animation: sp-breath 3s ease-in-out infinite; overflow: hidden; }
 .tp-sp-fab .tp-sp { width: 64px; margin: -2px 0 0 -3px; }
 .tp-sp-fab i { position: absolute; right: 3px; top: 3px; width: 11px; height: 11px; border-radius: 50%; background: #FFD45C; box-shadow: 0 0 0 2px #fff; }
@@ -595,7 +595,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .tp-confirm.done { background: #F2F8F4; box-shadow: inset 0 0 0 1.5px #A9D8BE; }
 .tp-confirm.no { background: #F4F4F6; box-shadow: inset 0 0 0 1.5px #D9DBE4; opacity: .8; }
 
-/* 签签带路的引导：角色 + 对话气泡 */
+/* 本本带路的引导：角色 + 对话气泡 */
 .tp-guide { position: fixed; left: 50%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); display: flex; align-items: flex-end; gap: 6px; transition: top .4s cubic-bezier(.3, .8, .3, 1); }
 .tp-guide .tp-sp { width: 92px; flex: none; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .25)); }
 .tp-guide-bubble { position: relative; flex: 1; background: #FFFDF8; color: var(--ink); border-radius: 16px 16px 16px 4px; padding: 12px 14px 10px; box-shadow: 0 14px 34px rgba(0, 0, 0, .28); margin-bottom: 26px; animation: tp-fade .3s ease both; }
@@ -624,7 +624,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 @media (prefers-reduced-motion: reduce) { .tp-login-book, .tp-login-sprite { animation: none !important; } }
 
 /* ======================================================================
- * 电脑网页端（≥ 1024px）：书大而居中，底部导航变成左边的竖排工具栏，面板在书右边，抽屉居中弹出，签签对话从右侧滑出
+ * 电脑网页端（≥ 1024px）：书大而居中，底部导航变成左边的竖排工具栏，面板在书右边，抽屉居中弹出，本本对话从右侧滑出
  * ====================================================================== */
 .tp-owner-main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .tp-owner-book { flex: 1; display: flex; flex-direction: column; }
@@ -658,7 +658,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
   .tp-sheet { top: 50%; bottom: auto; width: min(560px, 92vw); max-height: 86dvh; border-radius: 22px; transform: translate(-50%, -50%); animation: tp-pop .3s cubic-bezier(.2, .9, .3, 1) both; padding-bottom: 24px; box-shadow: 0 30px 80px rgba(16, 18, 42, .35); }
   .tp-sheet.out { animation: tp-pop-out .2s ease-in both; }
   .tp-sheet .tp-grip { display: none; }
-  /* 签签对话：右侧滑出的侧边栏 */
+  /* 本本对话：右侧滑出的侧边栏 */
   .tp-sheet.side { left: auto; right: 0; top: 0; bottom: 0; width: 440px; max-height: none; height: 100dvh; border-radius: 22px 0 0 22px; transform: none; animation: tp-side-in .34s cubic-bezier(.2, .9, .3, 1) both; display: flex; flex-direction: column; }
   .tp-sheet.side.out { animation: tp-side-out .24s ease-in both; }
   .tp-mask.side { background: rgba(16, 18, 42, .18); backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -667,7 +667,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
   /* 分享出去的沉浸翻页：书再大一点 */
   .tp-stage.imm .tp-book { --pw: min(660px, calc((100dvh - 150px) * .707)); }
   .tp-imm-top { left: 28px; }
-  /* 引导里签签更大一点 */
+  /* 引导里本本更大一点 */
   .tp-guide { width: 440px; }
   .tp-guide .tp-sp { width: 120px; }
 }
@@ -676,7 +676,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
   .tp-owner-side { flex-basis: 460px; }
 }
 
-/* ---------- 签签（生图版）：四张透明图叠放，按状态淡入淡出 + CSS 动作 ---------- */
+/* ---------- 本本（生图版）：四张透明图叠放，按状态淡入淡出 + CSS 动作 ---------- */
 .tp-spi { position: relative; display: block; width: 100%; aspect-ratio: 477 / 560; }
 .tp-spi img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; opacity: 0; transition: opacity .25s ease; pointer-events: none; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 8px 10px rgba(29, 36, 80, .14)); }
 .tp-spi img.on { opacity: 1; }
@@ -721,7 +721,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 }
 @media (prefers-reduced-motion: reduce) { .tp-auth-book, .tp-auth-glint { animation: none !important; } }
 
-/* ---------- 签签引导：身份页边聊边显影 ---------- */
+/* ---------- 本本引导：身份页边聊边显影 ---------- */
 .tp-rv { opacity: 0; }
 .tp-rv.on { opacity: 1; animation: tp-develop .9s ease both; }
 .tp-id-photo.tp-rv.on { animation: tp-develop-photo 1.4s ease both; }
@@ -732,7 +732,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .tp-id-bio p.tp-rv:not(.on), .tp-id-bio small.tp-rv:not(.on) { visibility: hidden; }
 
 /* ======================================================================
- * 签签引导（第三版）：游戏新手剧情的样子——左下角大立绘 + 底部对话框逐字打台词 + 选项按钮
+ * 本本引导（第三版）：游戏新手剧情的样子——左下角大立绘 + 底部对话框逐字打台词 + 选项按钮
  * ====================================================================== */
 .tp-gd { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #F7F2E8 url(/passport/bg-globe.jpg) center / cover no-repeat; animation: tp-fade .4s ease both; }
 .tp-gd::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 60% at 50% 38%, rgba(255, 246, 220, .55), rgba(240, 233, 220, .35) 60%, rgba(232, 224, 208, .6)); }
@@ -784,7 +784,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 }
 @media (prefers-reduced-motion: reduce) { .tp-npc-char, .tp-npc-box, .tp-gd-book { animation: none !important; } }
 
-/* ---------- 签签对话：结果卡、「选一个」卡、资源抽屉 ---------- */
+/* ---------- 本本对话：结果卡、「选一个」卡、资源抽屉 ---------- */
 .tp-result { justify-self: stretch; display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 14px; background: #F0F8F3; box-shadow: inset 0 0 0 1.5px #A9D8BE; }
 .tp-result > i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 900; color: #fff; background: #0F7A62; }
 .tp-result b { display: block; font-size: 13.5px; line-height: 1.5; }
@@ -838,7 +838,7 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .tp-band-slot span { font-size: 3.6cqw; font-weight: 900; letter-spacing: .1em; }
 .tp-band-slot small { font-size: 2.4cqw; line-height: 1.55; text-wrap: balance; }
 
-/* ---------- 签签的主动提醒卡：护照首页顶上，点开进对话 ---------- */
+/* ---------- 本本的主动提醒卡：护照首页顶上，点开进对话 ---------- */
 .tp-top { flex-wrap: wrap; }
 .tp-nudge { flex: 1 0 100%; display: flex; align-items: stretch; gap: 0; margin-top: 4px; border-radius: 16px; background: linear-gradient(120deg, #FFF8EC, #F4F0FF); box-shadow: 0 1px 0 rgba(217, 182, 106, .35) inset, 0 6px 16px rgba(29, 36, 80, .08); animation: tp-nudge-in .5s cubic-bezier(.2, .9, .3, 1) both; }
 .tp-nudge-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; border: 0; background: none; cursor: pointer; text-align: left; padding: 6px 2px 6px 8px; color: var(--ink); font: inherit; }
@@ -932,3 +932,10 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .bs-cover2 .bs-cv-foot { margin-top: 6cqw; display: flex; flex-direction: column; align-items: flex-start; gap: 2.6cqw; }
 .bs-cover2 .bs-cv-owner { margin-top: 0; }
 .bs-cover2 .bs-cv-hint { margin-top: 0; }
+
+/* ======== 百业证书夹进本子（2026-12-07）：证书页 / 全息画页按页高等比放进来，整页完整显示 ======== */
+.bs-folio { position: absolute; left: 6cqw; right: 6cqw; top: 15.5cqw; bottom: 9.5cqw; display: flex; flex-direction: column; align-items: center; gap: 1.6cqw; }
+.bs-folio-pg { flex: 1; min-height: 0; aspect-ratio: 210 / 316; max-width: 100%; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 1.4cqw 4cqw rgba(24, 27, 60, .22), 0 0 0 1px rgba(24, 27, 60, .08); transform: rotate(-.6deg); }
+.bs-folio-pg .pg { width: 100%; height: 100%; aspect-ratio: auto; }
+.bs-folio-tag { font-size: 2.2cqw; font-weight: 800; letter-spacing: .16em; color: var(--mu); }

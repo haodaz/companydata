@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * 第一次打开这本护照，由护照精灵签签带路，样子像游戏的新手剧情：左下角签签的大立绘 + 底部一条对话框逐字打出台词 + 选项按钮。
- *  ① 领取仪式（ceremony）：浅色版画底纹上，护照带着金光落下，签签出场打招呼；
- *  ② 填第一页（fill）：护照身份页是画面主体，签签一次问一句——照片 → 昵称 → 一句话简介 → 联系方式给谁看；
- *     每答一句，身份页上那一块就显影出来，签签换个表情接一句，再问下一个；都答完存进护照，护照号和签发日期打上、盖「签发」章；
- *  ③ 认门（tour）：回到护照，签签指着翻页、加一条、去认证、我的（定制）、分享、右下角入口各说一句，指到的地方高亮。
+ * 第一次打开这本护照，由护照精灵本本带路，样子像游戏的新手剧情：左下角本本的大立绘 + 底部一条对话框逐字打出台词 + 选项按钮。
+ *  ① 领取仪式（ceremony）：浅色版画底纹上，护照带着金光落下，本本出场打招呼；
+ *  ② 填第一页（fill）：护照身份页是画面主体，本本一次问一句——照片 → 昵称 → 一句话简介 → 联系方式给谁看；
+ *     每答一句，身份页上那一块就显影出来，本本换个表情接一句，再问下一个；都答完存进护照，护照号和签发日期打上、盖「签发」章；
+ *  ③ 认门（tour）：回到护照，本本指着翻页、加一条、去认证、我的（定制）、分享、右下角入口各说一句，指到的地方高亮。
  * 只在 passports.onboarded_at 为空时自动出现；「我的 · 重看引导」能再走一遍（不改库）。演示护照没有领取仪式和填写，只认门。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,7 +30,7 @@ function useTyped(text: string) {
   return { shown: chars.slice(0, n).join(''), done: n >= chars.length, finish: () => setN(chars.length) };
 }
 
-/** 签签立绘 + 对话框。台词变了就重新打字（外面用 key 换台词） */
+/** 本本立绘 + 对话框。台词变了就重新打字（外面用 key 换台词） */
 function Npc({ mood, line, dock = 'bottom', children }: { mood: SpriteState; line: string; dock?: 'bottom' | 'top'; children?: (done: boolean) => React.ReactNode }) {
   const { shown, done, finish } = useTyped(line);
   return (
@@ -75,7 +75,7 @@ const BIO_EXAMPLES = ['高二，喜欢数学和经济，想学数据方向。', 
 const VIS_REPLY: Record<Visibility, string> = { self: '好，联系方式只有你自己看得到。', grant: '好，只有你授权的人才看得到，最稳妥。', public: '好，大家都能看到，机会来得更快一些。' };
 function Fill({ store, say, onNext, onSkip }: { store: Store; say: (m: string) => void; onNext: () => void; onSkip: () => void }) {
   const [q, setQ] = useState<Q>('photo');
-  const [reply, setReply] = useState<string | null>(null);   // 签签接的那一句（开心），点继续或过一会儿进下一问
+  const [reply, setReply] = useState<string | null>(null);   // 本本接的那一句（开心），点继续或过一会儿进下一问
   const [reveal, setReveal] = useState<Set<RevealKey>>(() => new Set());
   const [p, setP] = useState<Profile>(store.profile);
   const [text, setText] = useState('');
@@ -85,7 +85,7 @@ function Fill({ store, say, onNext, onSkip }: { store: Store; say: (m: string) =
   const claims = new Map([[idClaimFor(holder).id, idClaimFor(holder)]]);
   const ctx: PageCtx = { claims, profile: p, added: [], grants: [], onOpen: () => undefined, owner: true, reveal };
   const show = (k: RevealKey) => setReveal(cur => new Set([...cur, k]));
-  /** 答了一句：那一块显影，签签开心地接一句，过一会儿（或点「继续」）问下一个 */
+  /** 答了一句：那一块显影，本本开心地接一句，过一会儿（或点「继续」）问下一个 */
   const answered = (k: RevealKey, line: string, next: Q) => { show(k); setReply(line); setText(''); setQ(next); window.setTimeout(() => setReply(r => (r === line ? null : r)), 2400); };
 
   const pick = async (f?: File | null) => {

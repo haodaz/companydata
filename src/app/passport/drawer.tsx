@@ -8,7 +8,7 @@ import { fmtTime, nowMs } from './lib';
 import { useHolder } from './holder';
 
 /* ---------- 通用抽屉 ---------- */
-/** variant=side：宽屏时从右侧滑出（签签对话）；默认宽屏居中弹出、手机从底部升起 */
+/** variant=side：宽屏时从右侧滑出（本本对话）；默认宽屏居中弹出、手机从底部升起 */
 export function Sheet({ onClose, children, label, variant }: { onClose: () => void; children: (close: () => void) => React.ReactNode; label: string; variant?: 'side' }) {
   const [out, setOut] = useState(false);
   const close = () => setOut(true);

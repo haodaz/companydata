@@ -1,5 +1,5 @@
 /**
- * 护照精灵「签签」（仅管理员，和其他护照接口一样校验）：POST { messages, text?, results? }，NDJSON 流式返回。
+ * 护照精灵「本本」（仅管理员，和其他护照接口一样校验）：POST { messages, text?, results? }，NDJSON 流式返回。
  *  text：本人说的一句；results：确认卡的执行结果（前端调 /api/passport/me/* 执行完带回来）。
  * 事件：text / tool_start / tool_end / confirm（会改数据的工具，等本人点确认）/ error / added（这一轮新增的历史）/ done。
  */

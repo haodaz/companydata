@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * 本事 · 宽屏工作台（2026-12-07 主人：照智投投做好看；签签这个小精灵能做很多事，别做得破碎）。
+ * 本事 · 宽屏工作台（2026-12-07 主人：照智投投做好看；本本这个小精灵能做很多事，别做得破碎）。
  * 照 zhijipro docs/19「AI 工作台版面与交互原则」：
- *  - 侧导航：上面是「新对话」和三个地方（我的本事 · 本事管理 · 资源大厅），下半截是和签签的对话历史；
- *  - 新对话 = 和签签的 AI 交流：空着时是首页（浅底插画 + 问候 + 输入框 +「可以从这里开始」快捷卡片），
+ *  - 侧导航：上面是「新对话」和三个地方（我的本事 · 本事管理 · 资源大厅），下半截是和本本的对话历史；
+ *  - 新对话 = 和本本的 AI 交流：空着时是首页（浅底插画 + 问候 + 输入框 +「可以从这里开始」快捷卡片），
  *    聊起来以后对话区最大，护照是对话区里展开的应用区；
- *  - 我的本事：护照在中间（书侧面一排索引便签，每类签的最后有一页空页 = 去拿新本事的入口），侧面是签签对话；
- *  - 本事管理：记录（按可信度 / 按时间）· 加一条 · 分享 · 定制，都在这一处；也可以直接跟签签说；
+ *  - 我的本事：护照在中间（书侧面一排索引便签，每类签的最后有一页空页 = 去拿新本事的入口），侧面是本本对话；
+ *  - 本事管理：记录（按可信度 / 按时间）· 加一条 · 分享 · 定制，都在这一处；也可以直接跟本本说；
  *  - 资源大厅：ATA 考试、AI 百业岗位体验、平方校园赛课、百业真活四个大厅，点了在工作台里内嵌打开。
  * 手机还是原来的护照 + 底栏，不走这里。
  */
@@ -24,7 +24,7 @@ import { ACTIVITIES, PORTALS, portalOf, type ActKind, type Activity, type Portal
 import type { Store } from './store';
 import './workbench.css';
 
-export type WbView = 'chat' | 'book' | 'manage' | 'halls';
+export type WbView = 'chat' | 'book' | 'collect' | 'manage' | 'halls';
 export type ManageTab = 'records' | 'add' | 'share' | 'me';
 
 export function useWide(min = 1100) {
@@ -54,10 +54,11 @@ export function BookIndex({ pages, index, onIndex }: { pages: BookPage[]; index:
 }
 
 /* ---------- 侧导航：新对话 + 三个地方 + 对话历史 ---------- */
-const PLACES: Array<{ v: Exclude<WbView, 'chat'>; label: string; icon: 'book' | 'check' | 'star' }> = [
+const PLACES: Array<{ v: Exclude<WbView, 'chat'>; label: string; icon: 'book' | 'check' | 'star' | 'plane' }> = [
   { v: 'book', label: '我的本事', icon: 'book' },
+  { v: 'collect', label: '收藏册', icon: 'star' },
   { v: 'manage', label: '本事管理', icon: 'check' },
-  { v: 'halls', label: '资源大厅', icon: 'star' },
+  { v: 'halls', label: '资源大厅', icon: 'plane' },
 ];
 const ago = (t: number) => { const d = (Date.now() - t) / 60000; return d < 1 ? '刚刚' : d < 60 ? `${Math.round(d)} 分钟前` : d < 1440 ? `${Math.round(d / 60)} 小时前` : `${Math.round(d / 1440)} 天前`; };
 export function WbNav({ view, onView, chat, holder, count, collapsed, onCollapse, demoTag }: {
@@ -153,8 +154,8 @@ function HomeHero({ name, chat, onGo, onPortal }: { name: string; chat: SpriteCh
 }
 
 /* ---------- 对话（聊起来以后）+ 右侧应用区 ----------
-   2026-12-07 主人：签签基本都能代劳，工具调用和结果在右侧应用区展示。
-   签签每调一次工具，应用区就切到那一块（本事翻到哪页 / 记录 / 分享 / 活动卡 / 内嵌大厅 / 确认卡）；
+   2026-12-07 主人：本本基本都能代劳，工具调用和结果在右侧应用区展示。
+   本本每调一次工具，应用区就切到那一块（本事翻到哪页 / 记录 / 分享 / 活动卡 / 内嵌大厅 / 确认卡）；
    应用区顶上一排小签是这段对话里的每一步，点哪一步就回看哪一步的结果。 */
 type StepChip = { key: string; text: string; state: 'run' | 'done' | 'ask' | 'no'; show: AppShow };
 function stepsOf(chat: SpriteChat): StepChip[] {
@@ -278,7 +279,7 @@ export function AppOptions({ options, onPick }: { options: Options; onPick: (it:
   );
 }
 
-/* ---------- 我的本事：护照 + 侧面签签 ---------- */
+/* ---------- 我的本事：护照 + 侧面本本 ---------- */
 export function BookView({ book, chat, demo, onView }: { book: React.ReactNode; chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void }) {
   const [side, setSide] = useState(true);
   const [res, setRes] = useState<Options | null>(null);

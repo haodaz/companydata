@@ -31,7 +31,7 @@
 
 .wb-main { min-width: 0; height: 100dvh; overflow: auto; position: relative; }
 
-/* 签签对话 + 护照应用区 */
+/* 本本对话 + 护照应用区 */
 .wb-chat { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 18px 16px 22px; }
 .wb-chat.with-app { grid-template-columns: minmax(380px, 1fr) minmax(440px, 520px); }
 .wb-conv { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -165,7 +165,7 @@
 .wb-frame-h button:hover { background: rgba(29, 36, 80, .06); }
 .wb-frame iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 
-/* ======== 第二版（2026-12-07）：新对话 + 对话历史、首页、我的本事侧面签签、本事管理、资源大厅 ======== */
+/* ======== 第二版（2026-12-07）：新对话 + 对话历史、首页、我的本事侧面本本、本事管理、资源大厅 ======== */
 .wb-nav { width: 248px; }
 .tp-root .wb-new { display: flex; align-items: center; gap: 10px; height: 46px; margin: 2px 2px 8px; padding: 0 12px 0 8px; border: 0; border-radius: 12px; cursor: pointer; text-align: left;
   background: #fff; box-shadow: 0 0 0 1px rgba(29, 36, 80, .1), 0 4px 12px rgba(29, 36, 80, .06); font-size: 14px; font-weight: 800; color: var(--ink); }
@@ -221,7 +221,7 @@
 .tp-root .wb-try button { border: 1px dashed color-mix(in srgb, var(--c) 45%, transparent); background: rgba(255, 255, 255, .8); border-radius: 99px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; color: var(--c); cursor: pointer; }
 .tp-root .wb-try button:hover { border-style: solid; background: #fff; }
 
-/* 我的本事：护照 + 侧面签签 */
+/* 我的本事：护照 + 侧面本本 */
 .wb-bookview { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
 .wb-bookview.with-side { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); }
 .wb-bookview .wb-bookpage { position: relative; min-width: 0; }
@@ -318,7 +318,7 @@
 .tp-root .wb-try button::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
 .tp-root .wb-try button:hover { border-color: var(--wg); color: var(--wi); }
 
-/* 对话区：签签的话在纸上，我的话墨蓝 */
+/* 对话区：本本的话在纸上，我的话墨蓝 */
 .wb-root .tp-msg.ai { background: var(--wp2); box-shadow: 0 0 0 1px var(--wl); color: var(--wi); }
 .wb-root .tp-msg.me { background: var(--wi); color: #F7F1E3; }
 .wb-root .tp-msg.tool { color: var(--wg); }
@@ -478,7 +478,7 @@
 .tp-root .wb-new small { color: #E0484A; }
 .tp-root .wb-new:hover, .tp-root .wb-new.on { background: #FFE6E2; box-shadow: 0 0 0 1.5px #E0484A, 3px 3px 0 0 #FFC83D; }
 
-/* ========== 右侧应用区：签签每一步的工具调用和结果（2026-12-07） ========== */
+/* ========== 右侧应用区：本本每一步的工具调用和结果（2026-12-07） ========== */
 .wb-app-sp { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: #FFF1EF; flex: none; display: block; }
 .wb-app-sp svg, .wb-app-sp img { width: 100%; height: 100%; display: block; }
 .wb-app-h b { font-size: 15px; font-weight: 900; color: var(--wi); }
@@ -501,7 +501,7 @@
 .wb-app-pad .wb-panel { padding: 0; }
 .wb-app-pad.wb-panel .tp-panel { padding: 0; max-width: none; }
 
-/* 对话里那一行「签签看了一遍你的本事」：做完打勾，能点回右边 */
+/* 对话里那一行「本本看了一遍你的本事」：做完打勾，能点回右边 */
 .wb-root .tp-msg.tool { display: flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 8px 6px 6px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px rgba(30, 27, 46, .1); font-size: 12.5px; font-weight: 700; color: #4A4660; }
 .wb-root .tp-msg.tool i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; font-style: normal; font-size: 11px; font-weight: 900; background: #E6F6EF; color: #12A16F; }
 .wb-root .tp-msg.tool.run i { background: conic-gradient(#E0484A 0 30%, #FFE3E1 0); animation: wb-spin .9s linear infinite; }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 护照精灵「签签」。
+ * 护照精灵「本本」。
  * 主形象是生图做的软萌 3D 形象（public/passport/sprite/{idle,talk,happy,think}.png，通义万相出主形象、图像编辑出同一角色的另外三个状态、绿幕抠成透明）；
  * 四张图叠在一起按状态淡入淡出（不闪），配 CSS 的浮动 / 点头 / 跳一下；图加载失败就退回下面原创 SVG 画的版本。
  *
@@ -153,7 +153,7 @@ export function SpriteSvg({ state = 'idle', crop = 'full', className, title }: {
 }
 
 const STATES: SpriteState[] = ['idle', 'talk', 'happy', 'think'];
-/** 签签（生图版）：四个状态的图叠放、按状态切换；任何一张加载失败就整体退回 SVG 版 */
+/** 本本（生图版）：四个状态的图叠放、按状态切换；任何一张加载失败就整体退回 SVG 版 */
 export function Sprite({ state = 'idle', crop = 'full', className, title }: { state?: SpriteState; crop?: 'full' | 'head'; className?: string; title?: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) return <SpriteSvg state={state} crop={crop} className={className} title={title} />;

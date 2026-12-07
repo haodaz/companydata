@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * 护照精灵「签签」的对话：右下角头像小圆窗 → 底部升起的对话抽屉。
+ * 护照精灵「本本」的对话：右下角头像小圆窗 → 底部升起的对话抽屉。
  *  - 管理员的真实护照：问 /api/passport/sprite（带工具调用，流式）；会改数据的事先出确认卡，本人点「确认」才由前端调护照接口执行，再把结果接回去。
  *  - 演示护照：不调模型，四个快捷问题配预写的回答（照着韩梅梅现在「从业」这一段写）；自由输入时提示登录后才能问自己的。
- * 签签一直陪着护照的主人：盯着认证（哪张快到期、该复测）、按当前阶段推荐去处、从长处排到下一枚签——spriteNudge 是护照首页顶上那张主动提醒卡。
+ * 本本一直陪着护照的主人：盯着认证（哪张快到期、该复测）、按当前阶段推荐去处、从长处排到下一枚签——spriteNudge 是护照首页顶上那张主动提醒卡。
  * 对话状态放在 useSpriteChat 里（挂在本人版最外层），关掉抽屉、看盖戳动效时对话不丢、回复照常接着来。
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,7 +27,7 @@ export const QUICK = DEMO_QUICK;
 const GREET = `我是${SPRITE_NAME}，从高中到职场一直陪着你和你的本事：哪张认证快到期、这个阶段该准备什么、下一枚签去哪儿拿，都可以问我。也可以直接让我帮你加一条、改简介、生成分享链接——要改本事里的东西，我会先给你一张确认卡。`;
 
 /**
- * 签签的主动提醒（护照首页顶上一张小卡）：
+ * 本本的主动提醒（护照首页顶上一张小卡）：
  *  - 演示护照：AI 能力签 2028.10 到期，发展计划定了 2027.04 前复测；
  *  - 真实护照：ATA 页里最早到期的那张；一张 ATA 都没有，就问他现在在哪个阶段、帮他挑第一枚。
  */
@@ -45,7 +45,7 @@ export function spriteNudge(demo: boolean, claims: Claim[]): Nudge | null {
 const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '');
 type View = { kind: 'me' | 'ai'; text: string; key: string } | { kind: 'tool'; text: string; key: string; id?: string; run?: boolean; show?: AppShow } | { kind: 'card'; card: Card; key: string } | { kind: 'result'; summary: string; view?: ResultView; key: string } | { kind: 'options'; options: Options; key: string };
 
-/** 和签签的对话历史（2026-12-07 主人：新对话是我和签签的 AI 交流，侧导航下半截是对话历史）：先存在这台设备的浏览器里，按护照号分开 */
+/** 和本本的对话历史（2026-12-07 主人：新对话是我和本本的 AI 交流，侧导航下半截是对话历史）：先存在这台设备的浏览器里，按护照号分开 */
 export interface Conv { id: string; title: string; at: number; views: View[]; msgs: Msg[]; show?: AppShow | null }
 const convKey = (store: Store) => `bs:chats:${store.holder.passportNo || 'demo'}`;
 const newConvId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -55,7 +55,7 @@ function writeConvs(k: string, v: Conv[]) { try { window.localStorage.setItem(k,
 /** 工具还在跑时那一行写什么 */
 const RUN: Record<string, string> = {
   read_passport: '正在翻你的本事', list_shares: '正在看分享记录', list_bookings: '正在看预约', list_destinations: '正在看去认证的去处', list_demo_library: '正在翻演示签章库',
-  list_activities: '正在翻资源大厅', open_page: '正在翻页', open_claim: '正在找那一张签', open_hall: '正在打开大厅', open_manage: '正在打开面板', show_options: '正在挑几样给你',
+  list_activities: '正在翻资源大厅', open_page: '正在翻页', open_claim: '正在找那一张签', open_hall: '正在打开大厅', open_manage: '正在打开面板', show_options: '正在挑几样给你', open_collection: '正在翻收藏册',
 };
 /** 办好以后，右侧应用区切到哪一块 */
 export function resultShow(v: ResultView): AppShow {
@@ -78,6 +78,7 @@ export function showTitle(sh: AppShow | null): string {
     case 'portal': return sh.title || '资源大厅';
     case 'options': return sh.options.title;
     case 'confirm': return '等你确认';
+    case 'collect': return '收藏册';
   }
 }
 
@@ -88,8 +89,8 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<SpriteState>('idle');
   const [unread, setUnread] = useState(false);
-  const [show, setShow] = useState<AppShow | null>(null);   // 右侧应用区现在展示哪一块（签签每调一次工具就切过去）
-  const after = useRef(new Map<string, string>());          // 演示：确认卡办好以后签签说的那句
+  const [show, setShow] = useState<AppShow | null>(null);   // 右侧应用区现在展示哪一块（本本每调一次工具就切过去）
+  const after = useRef(new Map<string, string>());          // 演示：确认卡办好以后本本说的那句
   const msgsRef = useRef<Msg[]>([]);
   const n = useRef(0);
   const key = () => `v${++n.current}`;
@@ -207,7 +208,7 @@ export function SpriteFab({ chat, onOpen }: { chat: SpriteChat; onOpen: () => vo
   );
 }
 
-/** 签签对话正文：手机上包在侧滑 Sheet 里，宽屏工作台里直接嵌在对话区（2026-12-07 主人：本事做成以签签为主的工作台） */
+/** 本本对话正文：手机上包在侧滑 Sheet 里，宽屏工作台里直接嵌在对话区（2026-12-07 主人：本事做成以本本为主的工作台） */
 /** onShow：宽屏工作台里传进来——工具那一行、结果卡、资源卡都改成在右侧应用区展示 */
 export function SpriteChatBody({ chat, demo, onView, onRes, onShow }: { chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void; onRes: (o: Options) => void; onShow?: (s: AppShow) => void }) {
   const [text, setText] = useState('');
@@ -259,7 +260,7 @@ export function SpriteSheet({ chat, demo, onClose, onView }: { chat: SpriteChat;
   );
 }
 
-/** 资源抽屉：一张张可选的资源卡片，点选后把选择告诉签签，再走确认卡 → 执行 → 结果卡 */
+/** 资源抽屉：一张张可选的资源卡片，点选后把选择告诉本本，再走确认卡 → 执行 → 结果卡 */
 export function ResourceSheet({ options, onClose, onPick }: { options: Options; onClose: () => void; onPick: (it: OptionItem) => void }) {
   return (
     <Sheet onClose={onClose} label={options.title} variant="side">

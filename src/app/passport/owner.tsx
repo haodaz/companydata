@@ -4,7 +4,7 @@
  * 本人版：/passport/me。
  *  - 管理员登录后是自己的护照（一人一本，存数据库；接口在 /api/passport/me/*，乐观更新 + 失败提示）；
  *  - 本机 next dev 下 ?demo=1 是韩梅梅的演示护照（改动存 localStorage）。
- * 护照首页顶上有一张签签的「主动提醒」卡（哪张认证快到期 / 该复测 / 这一段该准备什么），点开就进签签对话。
+ * 护照首页顶上有一张本本的「主动提醒」卡（哪张认证快到期 / 该复测 / 这一段该准备什么），点开就进本本对话。
  * 能翻全部页；能加本人自述的经历 / 作品 / 证书（盖戳）；能从演示签章库贴别人签发的签（贴签）；能改个人信息、传证件照、定制封面和纸张；
  * 能去认证预约；能生成分享链接、看查看记录、撤回授权。第一次打开有领取仪式和几步引导。
  */
@@ -30,6 +30,7 @@ import { QUICK, SpriteFab, SpriteSheet, spriteNudge, useSpriteChat, type AppShow
 import { Sprite, SPRITE_NAME } from './sprite';
 import { AppActs, AppConfirm, AppOptions, AppPortal, BookIndex, BookView, ChatView, HallsView, ManageView, Records, WbNav, useWide, type ManageTab, type WbView } from './workbench';
 import { PortalFrame, portalOf, type Portal } from './portals';
+import { CollectView } from './collect-view';
 
 type Tab = 'book' | 'add' | 'get' | 'share' | 'me';
 export type OwnerMode = { kind: 'demo' } | { kind: 'real'; bundle: OwnerBundle } | { kind: 'preview'; bundle: OwnerBundle };
@@ -50,7 +51,7 @@ function OwnerView({ store }: { store: Store }) {
   const hydrated = useHydrated();
   const holder = store.holder;
   const [tab, setTab] = useState<Tab>('book');
-  // 宽屏工作台（workbench.tsx）：签签为主，护照、记录、探索、分享、定制各一个视图
+  // 宽屏工作台（workbench.tsx）：本本为主，护照、记录、探索、分享、定制各一个视图
   const wide = useWide();
   const [view, setView] = useState<WbView>('chat');
   const [navMin, setNavMin] = useState(false);
@@ -81,7 +82,7 @@ function OwnerView({ store }: { store: Store }) {
   const profile = store.profile;
 
   const ctx: PageCtx = {
-    claims, profile, added: store.added, grants: store.grants, onOpen: setOpen, fresh: fresh || undefined, owner: true, maxAdded: store.maxAdded,
+    claims, profile, added: store.added, grants: store.grants, linked: store.linked, onOpen: setOpen, fresh: fresh || undefined, owner: true, maxAdded: store.maxAdded,
     onAdd: () => setTab('add'), onGet: () => setTab('get'), onLib: p => setLib(p), onGo: wide ? goKey : undefined,
   };
   const sheets = buildSheets({ holder, ctx, demos: demoClaims });
@@ -137,7 +138,7 @@ function OwnerView({ store }: { store: Store }) {
     return null;
   };
 
-  /** 签签的确认卡：本人点了「确认」才走到这里，用的都是本人版同一套护照接口（服务端照样校验管理员）；回结果卡上的一句话和「点击查看」去哪儿 */
+  /** 本本的确认卡：本人点了「确认」才走到这里，用的都是本人版同一套护照接口（服务端照样校验管理员）；回结果卡上的一句话和「点击查看」去哪儿 */
   const execSprite = async (c: Confirm): Promise<ExecResult> => {
     const a = c.action as Record<string, unknown>;
     const done = (o: Record<string, unknown>) => JSON.stringify({ ok: true, ...o });
@@ -158,7 +159,7 @@ function OwnerView({ store }: { store: Store }) {
     if (c.name === 'book_destination') { const b = await store.book(String(a.dest), String(a.slot)); const d = DESTINATIONS.find(x => x.id === a.dest); return { content: done({ 结果: '预约好了', 预约号: b.no }), summary: `已预约：${d?.title || ''} · ${b.slot}`, view: { kind: 'tab', tab: 'get' } }; }
     if (c.name === 'remove_item') { const id = String(a.claim_no); const nm = claims.get(id)?.title || '这一条'; await store.removeItem(id); return { content: done({ 结果: `已从本事里删掉「${nm}」` }), summary: `已删掉「${nm}」`, view: { kind: 'page', key: 'self' } }; }
     if (c.name === 'request_verify') { await store.requestVerify(String(a.claim_no)); return { content: done({ 结果: '已申请平方核验' }), summary: '已申请平方核验', view: { kind: 'claim', id: String(a.claim_no) } }; }
-    throw new Error('这件事签签还不会办');
+    throw new Error('这件事本本还不会办');
   };
   /** 结果卡「点击查看」：收起对话，护照翻到对应的地方，把变化的那块高亮一下 */
   const viewResult = (v: ResultView) => {
@@ -171,7 +172,7 @@ function OwnerView({ store }: { store: Store }) {
     setIndex(Math.max(0, i)); setFlash(true); window.setTimeout(() => setFlash(false), 1800);
   };
   const chat = useSpriteChat({ store, exec: execSprite });
-  /** 签签调了工具：本事要翻页的就翻过去（高亮那一张）；在「我的本事」里时，要展示别的东西就切回对话、在右侧应用区展示 */
+  /** 本本调了工具：本事要翻页的就翻过去（高亮那一张）；在「我的本事」里时，要展示别的东西就切回对话、在右侧应用区展示 */
   const sh = chat.show;
   useEffect(() => {
     if (!sh) return;
@@ -188,7 +189,7 @@ function OwnerView({ store }: { store: Store }) {
       setIndex(Math.max(0, i)); setFlash(true); window.setTimeout(() => setFlash(false), 1800);
     }
   }, [sh]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** 签签的主动提醒：护照首页顶上一张小卡，点开进对话、直接问「这个阶段该准备什么」 */
+  /** 本本的主动提醒：护照首页顶上一张小卡，点开进对话、直接问「这个阶段该准备什么」 */
   const [nudgeOff, setNudgeOff] = useState(false);
   const nudge = useMemo(() => spriteNudge(holder.demo, [...claims.values()]), [holder.demo, claims]);
   const showNudge = !!nudge && !nudgeOff && tab === 'book' && !stage;
@@ -212,9 +213,12 @@ function OwnerView({ store }: { store: Store }) {
         : <ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
           onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
           onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} />;
-    /** 右侧应用区：签签每一步的结果 */
+    const collectNode = (set?: string) => <CollectView demo={holder.demo} linkedRoles={store.linked.map(l => l.role)} only0={set} onOpen={setOpen} say={say}
+      onGo={(url, title, s) => { const pt = portalOf(s.portal || 'ata'); if (pt) setGo({ ...pt, url, hall: title }); }} />;
+    /** 右侧应用区：本本每一步的结果 */
     const renderShow = (x: AppShow | null): React.ReactNode => {
       if (!x || x.kind === 'book') return bookNode(150);
+      if (x.kind === 'collect') return <div className="wb-app-pad cl-in-app">{collectNode(x.set)}</div>;
       if (x.kind === 'records') return <div className="wb-app-pad"><Records claims={all} onOpen={setOpen} /></div>;
       if (x.kind === 'manage') return <div className="wb-app-pad wb-panel">{manageNode(x.tab)}</div>;
       if (x.kind === 'acts') return <AppActs filter={x.filter} onGo={pt => chat.setShow({ kind: 'portal', key: pt.key, url: pt.url, title: pt.hall })} />;
@@ -252,6 +256,7 @@ function OwnerView({ store }: { store: Store }) {
                 me={<ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
                   onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
                   onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} />} />}
+              {view === 'collect' && collectNode()}
               {view === 'halls' && <HallsView store={store} onGo={setGo} onOpen={setOpen} onAddDemo={addDemo} />}
             </main>
           </div>
