@@ -1,6 +1,7 @@
 'use client';
 
 /** 护照的每一页：身份页、本人填写、鉴真签、ATA、体验签、真活签、长处与发展、足迹、查看记录，外加封住的页。 */
+import { PORTALS, PortalPage } from './portals';
 import React from 'react';
 import {
   ENTRY_SHEETS, EXP_EXTRA, EXP_EXTRA_STAMP, HOLDER, LAYOUT, PAGES, SELF_SLOTS, STAGES, STAMP_GRID, VISIBILITY, mrz, pageDef,
@@ -21,6 +22,7 @@ export interface PageCtx {
   onAdd?: () => void;
   onGet?: () => void;                 // 空页「去认证」
   onLib?: (page: PageId) => void;     // 空页「从演示签章库添加」
+  onGo?: (key: string) => void;       // 护照里的空页入口（ATA 考试 / AI 百业 / 赛课 / 真活）：宽屏内嵌打开，没有就开新窗口
   maxAdded?: number;
   writeIn?: boolean;                  // 第一次引导：身份页逐项写出来
   reveal?: Set<RevealKey>;            // 签签引导：问一句、显影一块（不给就全显示）
@@ -415,7 +417,11 @@ export function buildSheets(o: { holder: HolderInfo; ctx: PageCtx; demos: Claim[
     if (d.id === 'strength') {
       mine.filter(c => c.strength).forEach(c => { part += 1; push(d, part, [c.id], <StrengthSheet c={c} ctx={ctx} />); });
     } else if (VISA_PAGES.includes(d.id)) {
-      chunk(mine.filter(c => c.visa), 2).forEach(cs => { part += 1; push(d, part, cs.map(c => c.id), <VisaSheet claims={cs} ctx={ctx} />); });
+      // 演示护照：排版页之外的签（比如赛氪的竞赛签）接着排成签证页
+      const extra = holder.demo ? [...ctx.claims.values()].filter(c => c.page === d.id && c.visa && !c.demo && !c.linked && c.id !== LAYOUT[d.id]?.visa?.claim && !mine.some(x => x.id === c.id)) : [];
+      chunk([...extra, ...mine.filter(c => c.visa)], 2).forEach(cs => { part += 1; push(d, part, cs.map(c => c.id), <VisaSheet claims={cs} ctx={ctx} />); });
+      // 本人的护照：这一类签的最后，各有一页空页——去拿新本事的入口（2026-12-07 主人）
+      if (ctx.owner) PORTALS.filter(pt => pt.page === d.id).forEach(pt => { part += 1; push(d, part, [], <PortalPage p={pt} onGo={ctx.onGo} />); });
     } else {
       chunk(mine.filter(c => c.stamp), 6).forEach(cs => { part += 1; const ids = cs.map(c => c.id); push(d, part, ids, <StampSheet claims={cs} ctx={ctx} />, isFresh(ids, true)); });
     }

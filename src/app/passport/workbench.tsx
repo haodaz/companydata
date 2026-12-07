@@ -1,27 +1,31 @@
 'use client';
 
 /**
- * 本事 · 宽屏工作台（2026-12-07 主人：web 端更像工作台、更精致；本质是签签这个小精灵能做很多事）。
+ * 本事 · 宽屏工作台（2026-12-07 主人：照智投投做好看；签签这个小精灵能做很多事，别做得破碎）。
  * 照 zhijipro docs/19「AI 工作台版面与交互原则」：
- *  - 左侧导航（能收成图标栏）：签签 · 我的本事 · 记录 · 探索 · 加一条 · 分享 · 定制；
- *  - 签签：对话区最大，护照是对话区里展开的应用区（右侧内部卡片框），显示控制在对话区右上角；
- *  - 我的本事：护照全屏，书侧面贴一排通讯录式的索引便签，点一下翻到那一类签；
- *  - 记录：按可信度（ATA 盖章的 → 长期看到的 → 平方验过的 → 本人说的）或按时间列出拿到的签；
- *  - 探索：所有能拿的签，拿到的点开看，没拿到的直接去拿（让签签约 / 贴一张演示）。
+ *  - 侧导航：上面是「新对话」和三个地方（我的本事 · 本事管理 · 资源大厅），下半截是和签签的对话历史；
+ *  - 新对话 = 和签签的 AI 交流：空着时是首页（浅底插画 + 问候 + 输入框 +「可以从这里开始」快捷卡片），
+ *    聊起来以后对话区最大，护照是对话区里展开的应用区；
+ *  - 我的本事：护照在中间（书侧面一排索引便签，每类签的最后有一页空页 = 去拿新本事的入口），侧面是签签对话；
+ *  - 本事管理：记录（按可信度 / 按时间）· 加一条 · 分享 · 定制，都在这一处；也可以直接跟签签说；
+ *  - 资源大厅：ATA 考试、AI 百业岗位体验、平方校园赛课、百业真活四个大厅，点了在工作台里内嵌打开。
  * 手机还是原来的护照 + 底栏，不走这里。
  */
+import { BenLogo } from './brand';
 import React, { useEffect, useMemo, useState } from 'react';
-import { DESTINATIONS, ISSUERS, PAGES, mrz, pageDef, type Claim, type PageId, type VisaTheme } from './data';
-import { Icon, Visa } from './art';
-import { Book, type BookPage } from './book';
+import { ISSUERS, PAGES, pageDef, type Claim, type PageId } from './data';
+import { Icon } from './art';
+import { type BookPage } from './book';
 import { LevelBadge } from './drawer';
 import { DEMO_LIB, type DemoOption } from './demo-lib';
-import { ResourceSheet, SpriteChatBody, type Options, type ResultView, type SpriteChat } from './sprite-chat';
+import { QUICK, ResourceSheet, SpriteChatBody, type Options, type ResultView, type SpriteChat } from './sprite-chat';
 import { Sprite, SPRITE_NAME } from './sprite';
+import { ACTIVITIES, PORTALS, portalOf, type ActKind, type Portal } from './portals';
 import type { Store } from './store';
 import './workbench.css';
 
-export type WbView = 'chat' | 'book' | 'records' | 'explore' | 'add' | 'share' | 'me';
+export type WbView = 'chat' | 'book' | 'manage' | 'halls';
+export type ManageTab = 'records' | 'add' | 'share' | 'me';
 
 export function useWide(min = 1100) {
   const [w, setW] = useState(false);
@@ -33,66 +37,68 @@ export function useWide(min = 1100) {
   return w;
 }
 
-type Sheet = { key: string; ids: string[] };
 const pageOfKey = (k: string) => k.replace(/-\d+$/, '') as PageId;
 
 /* ---------- 书侧面的索引便签（像通讯录侧边的字母标签） ---------- */
 export function BookIndex({ pages, index, onIndex }: { pages: BookPage[]; index: number; onIndex: (i: number) => void }) {
-  const tabs = PAGES.map(d => {
-    const first = pages.findIndex(p => p.key === d.id || p.key.startsWith(`${d.id}-`));
-    const n = pages.filter(p => p.key === d.id || p.key.startsWith(`${d.id}-`)).length;
-    return { d, first, n };
-  }).filter(t => t.first >= 0);
+  const tabs = PAGES.map(d => ({ d, first: pages.findIndex(p => p.key === d.id || p.key.startsWith(`${d.id}-`)) })).filter(t => t.first >= 0);
   const cur = pages[index] ? pageOfKey(pages[index].key) : null;
   return (
     <div className="wb-index" role="tablist" aria-label="翻到某一类签">
-      {tabs.map(({ d, first, n }) => (
+      {tabs.map(({ d, first }) => (
         <button key={d.id} type="button" role="tab" aria-selected={cur === d.id} className={cur === d.id ? 'on' : ''}
-          style={{ ['--c' as string]: d.tint }} onClick={() => onIndex(first)} title={`${d.title}${n > 1 ? ` · ${n} 页` : ''}`}>
-          <span>{d.tab}</span>
-        </button>
+          style={{ ['--c' as string]: d.tint }} onClick={() => onIndex(first)} title={d.title}><span>{d.tab}</span></button>
       ))}
     </div>
   );
 }
 
-/* ---------- 左侧导航 ---------- */
-const NAV: Array<{ v: WbView; label: string; icon: 'sprite' | 'book' | 'check' | 'star' | 'plus' | 'eye' | 'pen' }> = [
-  { v: 'chat', label: SPRITE_NAME, icon: 'sprite' },
+/* ---------- 侧导航：新对话 + 三个地方 + 对话历史 ---------- */
+const PLACES: Array<{ v: Exclude<WbView, 'chat'>; label: string; icon: 'book' | 'check' | 'star' }> = [
   { v: 'book', label: '我的本事', icon: 'book' },
-  { v: 'records', label: '记录', icon: 'check' },
-  { v: 'explore', label: '探索', icon: 'star' },
-  { v: 'add', label: '加一条', icon: 'plus' },
-  { v: 'share', label: '分享', icon: 'eye' },
-  { v: 'me', label: '定制', icon: 'pen' },
+  { v: 'manage', label: '本事管理', icon: 'check' },
+  { v: 'halls', label: '资源大厅', icon: 'star' },
 ];
-function NavIcon({ k, on }: { k: (typeof NAV)[number]['icon']; on: boolean }) {
-  if (k === 'sprite') return <span className="wb-nav-sp" aria-hidden><Sprite crop="head" state="idle" /></span>;
-  if (k === 'plus') return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d="M12 5v14M5 12h14" stroke={on ? '#5B4BDB' : '#6B7290'} strokeWidth="2.2" strokeLinecap="round" /></svg>;
-  return <svg viewBox="-12 -12 24 24" width="18" height="18" aria-hidden><Icon kind={k} x={0} y={0} s={16} col={on ? '#5B4BDB' : '#6B7290'} /></svg>;
-}
-
-export function WbNav({ view, onView, holder, counts, collapsed, onCollapse }: {
-  view: WbView; onView: (v: WbView) => void; holder: { name: string; passportNo: string }; counts: { got: number; total: number };
-  collapsed: boolean; onCollapse: () => void;
+const ago = (t: number) => { const d = (Date.now() - t) / 60000; return d < 1 ? '刚刚' : d < 60 ? `${Math.round(d)} 分钟前` : d < 1440 ? `${Math.round(d / 60)} 小时前` : `${Math.round(d / 1440)} 天前`; };
+export function WbNav({ view, onView, chat, holder, count, collapsed, onCollapse, demoTag }: {
+  view: WbView; onView: (v: WbView) => void; chat: SpriteChat; holder: { name: string; passportNo: string }; count: number;
+  collapsed: boolean; onCollapse: () => void; demoTag?: React.ReactNode;
 }) {
+  const [q, setQ] = useState('');
+  const list = chat.convs.filter(c => !q.trim() || c.title.includes(q.trim()));
   return (
     <nav className={`wb-nav${collapsed ? ' min' : ''}`} aria-label="本事工作台">
       <div className="wb-brand">
-        <span className="wb-logo" aria-hidden>本</span>
+        <span className="wb-logo" aria-hidden><BenLogo /></span>
         {!collapsed && <span className="wb-brand-t"><b>本事</b><small>ATA 认证 · 本人持有</small></span>}
         <button type="button" className="wb-fold" onClick={onCollapse} aria-label={collapsed ? '展开导航' : '收起导航'} title={collapsed ? '展开导航' : '收起导航'}>{collapsed ? '»' : '«'}</button>
       </div>
+      <button type="button" className={`wb-new${view === 'chat' && !chat.views.length ? ' on' : ''}`} onClick={() => { chat.newChat(); onView('chat'); }} title={`和${SPRITE_NAME}开一段新对话`}>
+        <span className="wb-new-sp" aria-hidden><Sprite crop="head" state="happy" /></span>{!collapsed && <>新对话<small>和{SPRITE_NAME}聊</small></>}
+      </button>
       <div className="wb-nav-list">
-        {NAV.map(n => (
+        {PLACES.map(n => (
           <button key={n.v} type="button" className={`wb-nav-i${view === n.v ? ' on' : ''}`} onClick={() => onView(n.v)} title={n.label} aria-current={view === n.v ? 'page' : undefined}>
-            <NavIcon k={n.icon} on={view === n.v} />
+            <svg viewBox="-12 -12 24 24" width="18" height="18" aria-hidden><Icon kind={n.icon} x={0} y={0} s={16} col={view === n.v ? '#5B4BDB' : '#6B7290'} /></svg>
             {!collapsed && <span>{n.label}</span>}
-            {!collapsed && n.v === 'records' && <em>{counts.got}</em>}
-            {!collapsed && n.v === 'explore' && <em>还能拿 {counts.total}</em>}
+            {!collapsed && n.v === 'manage' && <em>{count}</em>}
           </button>
         ))}
       </div>
+      {!collapsed && (
+        <div className="wb-hist">
+          <div className="wb-hist-h"><span>最近和{SPRITE_NAME}聊的</span>{chat.convs.length > 6 && <input value={q} onChange={e => setQ(e.target.value)} placeholder="找一段" aria-label="找对话" />}</div>
+          <div className="wb-hist-list">
+            {list.length ? list.map(c => (
+              <div key={c.id} className={`wb-hist-i${view === 'chat' && chat.convId === c.id ? ' on' : ''}`}>
+                <button type="button" onClick={() => { chat.openConv(c.id); onView('chat'); }} title={c.title}><b>{c.title}</b><small>{ago(c.at)}</small></button>
+                <button type="button" className="x" aria-label="删掉这段对话" onClick={() => chat.removeConv(c.id)}>×</button>
+              </div>
+            )) : <p className="wb-hist-empty">还没聊过。点「新对话」问问{SPRITE_NAME}。</p>}
+          </div>
+        </div>
+      )}
+      {!collapsed && demoTag}
       <div className="wb-me">
         <span className="wb-me-ava" aria-hidden>{holder.name.slice(0, 1)}</span>
         {!collapsed && <span className="wb-me-t"><b>{holder.name}</b><small>{holder.passportNo}</small></span>}
@@ -101,24 +107,71 @@ export function WbNav({ view, onView, holder, counts, collapsed, onCollapse }: {
   );
 }
 
-/* ---------- 签签：对话区 + 护照应用区 ---------- */
-export function ChatView({ chat, demo, onView, book, bookTitle, onFullBook }: {
-  chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void; book: React.ReactNode; bookTitle: string; onFullBook: () => void;
+/* ---------- 新对话：首页 ---------- */
+const QUICK_CARDS: Array<{ icon: string; t: string; d: string; say?: string; go?: 'halls'; c: string; bg: string }> = [
+  { icon: '✦', t: '总结我现在的竞争力', d: '看看现在的本事能说明什么、还差在哪', say: QUICK[0], c: '#5B4BDB', bg: '#EFEBFF' },
+  { icon: '◎', t: '这个阶段该准备什么', d: '按你的阶段，挑下一张最值得拿的签', say: QUICK[1], c: '#C8102E', bg: '#FFF0EE' },
+  { icon: '＋', t: '帮我加一条经历', d: `说一句做过什么，${SPRITE_NAME}替你盖进「本人填写」`, say: '我想加一条经历，你问我一下细节', c: '#B4532A', bg: '#FFF4EA' },
+  { icon: '↗', t: '生成一条分享链接', d: '给 HR 或猎头，只开放需要的那几页', say: QUICK[3] || '帮我生成一条给 HR 的分享链接', c: '#0F7A62', bg: '#EAF7F1' },
+  { icon: '✎', t: '换个封面和纸张', d: '挑封面、纸张纹样，再写一句话', say: '帮我换个封面，挑一个适合我的', c: '#B8892E', bg: '#FBF3E2' },
+  { icon: '◇', t: '去拿一张新本事', d: '考试、岗位体验、赛课、真活四个大厅', go: 'halls', c: '#1B3F8F', bg: '#EDF2FB' },
+];
+function HomeHero({ name, chat, onGo, onPortal }: { name: string; chat: SpriteChat; onGo: (v: 'halls') => void; onPortal: (key: string) => void }) {
+  const [text, setText] = useState('');
+  const send = (q: string) => { if (q.trim()) { chat.send(q.trim()); setText(''); } };
+  return (
+    <div className="wb-home">
+      <img className="wb-home-art" src="/passport/ill/crossroads.png" alt="" aria-hidden />
+      <div className="wb-home-in">
+        <div className="wb-home-top">
+          <div className="wb-home-sp" aria-hidden><Sprite state="happy" /></div>
+          <div>
+            <div className="wb-eyebrow">本事 · ATA 认证 · 本事精灵{SPRITE_NAME}</div>
+            <h1 className="wb-home-h">你好，{name}。今天想让{SPRITE_NAME}帮你做点什么？</h1>
+            <div className="wb-home-en">Discover · Prove · Build · Expand what you can do</div>
+          </div>
+        </div>
+        <div className="wb-composer">
+          <textarea rows={3} value={text} maxLength={800} autoFocus placeholder={`跟${SPRITE_NAME}说：哪张认证快到期、加一条经历、给 HR 生成分享链接、换个封面……`}
+            onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+          <div className="wb-composer-f"><span>要改本事里的东西，{SPRITE_NAME}会先给你一张确认卡</span><button type="button" disabled={!text.trim() || chat.busy} onClick={() => send(text)} aria-label="发送">↑</button></div>
+        </div>
+        <div className="wb-sec">可以从这里开始</div>
+        <div className="wb-quick">
+          {QUICK_CARDS.map((q, i) => (
+            <button key={q.t} type="button" className="wb-qc" style={{ ['--c' as string]: q.c, ['--bg' as string]: q.bg }} onClick={() => (q.go ? onGo(q.go) : send(q.say!))}>
+              <span className="wb-qc-n">{['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</span>
+              <span className="wb-qc-ic" aria-hidden>{q.icon}</span>
+              <span className="wb-qc-t"><b>{q.t}</b><small>{q.d}</small></span>
+            </button>
+          ))}
+        </div>
+        <div className="wb-try"><span>四个资源大厅：</span>{PORTALS.map(p => <button key={p.key} type="button" style={{ ['--c' as string]: p.c }} onClick={() => onPortal(p.key)}>{p.hall}</button>)}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 对话（聊起来以后）+ 护照应用区 ---------- */
+export function ChatView({ chat, demo, name, onView, book, bookTitle, onFullBook, onGo, onPortal }: {
+  chat: SpriteChat; demo: boolean; name: string; onView: (v: ResultView) => void; book: React.ReactNode; bookTitle: string; onFullBook: () => void;
+  onGo: (v: 'halls') => void; onPortal: (key: string) => void;
 }) {
   const [app, setApp] = useState(true);
   const [res, setRes] = useState<Options | null>(null);
+  if (!chat.views.length && !chat.busy) return <HomeHero name={name} chat={chat} onGo={onGo} onPortal={onPortal} />;
   return (
     <div className={`wb-chat${app ? ' with-app' : ''}`}>
       <section className="wb-conv">
         <div className="wb-conv-ctl">
-          <button type="button" className={app ? 'on' : ''} onClick={() => setApp(a => !a)} title={app ? '收起护照' : '在右边打开护照'}>{app ? '收起护照' : '打开护照'}</button>
-          <button type="button" onClick={onFullBook} title="护照全屏">全屏看本事</button>
+          <button type="button" className={app ? 'on' : ''} onClick={() => setApp(a => !a)}>{app ? '收起本事' : '打开本事'}</button>
+          <button type="button" onClick={onFullBook}>全屏看本事</button>
         </div>
         <div className="wb-conv-in"><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} /></div>
       </section>
       {app && (
         <section className="wb-app" aria-label="我的本事">
-          <div className="wb-app-h"><b>我的本事</b><span>{bookTitle}</span><button type="button" onClick={() => setApp(false)} aria-label="关掉护照">×</button></div>
+          <div className="wb-app-h"><b>我的本事</b><span>{bookTitle}</span><button type="button" onClick={() => setApp(false)} aria-label="收起">×</button></div>
           <div className="wb-app-b">{book}</div>
         </section>
       )}
@@ -127,7 +180,23 @@ export function ChatView({ chat, demo, onView, book, bookTitle, onFullBook }: {
   );
 }
 
-/* ---------- 记录：拿到的签 ---------- */
+/* ---------- 我的本事：护照 + 侧面签签 ---------- */
+export function BookView({ book, chat, demo, onView }: { book: React.ReactNode; chat: SpriteChat; demo: boolean; onView: (v: ResultView) => void }) {
+  const [side, setSide] = useState(true);
+  const [res, setRes] = useState<Options | null>(null);
+  return (
+    <div className={`wb-bookview${side ? ' with-side' : ''}`}>
+      <div className="wb-bookpage">
+        <div className="wb-conv-ctl"><button type="button" className={side ? 'on' : ''} onClick={() => setSide(s => !s)}>{side ? `收起${SPRITE_NAME}` : `和${SPRITE_NAME}聊聊`}</button></div>
+        {book}
+      </div>
+      {side && <aside className="wb-side" aria-label={SPRITE_NAME}><SpriteChatBody chat={chat} demo={demo} onView={onView} onRes={setRes} /></aside>}
+      {res && <ResourceSheet options={res} onClose={() => setRes(null)} onPick={it => { setRes(null); chat.send(it.say); }} />}
+    </div>
+  );
+}
+
+/* ---------- 本事管理：记录 · 加一条 · 分享 · 定制 ---------- */
 const TIERS: Array<{ key: string; name: string; sub: string; c: string; test: (c: Claim) => boolean }> = [
   { key: 'ata', name: 'ATA 盖章的', sub: '考试 · AI 能力认证，可复测', c: '#D80C18', test: c => c.level === 'ata' || c.issuer === 'ata' || c.issuer === 'joint' },
   { key: 'long', name: '长期看到的', sub: '体验证书 · 真实做过的事 · 雇主确认 · 足迹', c: '#B07A1E', test: c => ['exp', 'work', 'employ', 'strength', 'entries'].includes(c.page) },
@@ -136,16 +205,12 @@ const TIERS: Array<{ key: string; name: string; sub: string; c: string; test: (c
 ];
 const ymd = (s: string) => String(s || '').match(/\d{4}[.\-/]\d{1,2}(?:[.\-/]\d{1,2})?/)?.[0]?.replace(/[-/]/g, '.') || '';
 const issuerOf = (c: Claim) => c.issuerName || ISSUERS[c.issuer]?.name || '';
-
 function Row({ c, onOpen }: { c: Claim; onOpen: (id: string) => void }) {
   const d = pageDef(c.page);
   return (
     <button type="button" className="wb-row" onClick={() => onOpen(c.id)} style={{ ['--c' as string]: d.tint }}>
       <span className="wb-row-mark" aria-hidden>{d.tab}</span>
-      <span className="wb-row-t">
-        <b>{c.title}</b>
-        <small>{issuerOf(c)}{c.facts?.[0] ? ` · ${c.facts[0][1]}` : ''}</small>
-      </span>
+      <span className="wb-row-t"><b>{c.title}</b><small>{issuerOf(c)}{c.facts?.[0] ? ` · ${c.facts[0][1]}` : ''}</small></span>
       <span className="wb-row-tags">
         {c.linked && <i className="auto">自动接入</i>}
         {c.demo && <i className="demo">演示</i>}
@@ -156,8 +221,7 @@ function Row({ c, onOpen }: { c: Claim; onOpen: (id: string) => void }) {
     </button>
   );
 }
-
-export function RecordsView({ claims, onOpen }: { claims: Claim[]; onOpen: (id: string) => void }) {
+function Records({ claims, onOpen }: { claims: Claim[]; onOpen: (id: string) => void }) {
   const [mode, setMode] = useState<'trust' | 'time'>('trust');
   const list = useMemo(() => claims.filter(c => c.page !== 'id' && c.page !== 'access'), [claims]);
   const groups = useMemo(() => {
@@ -170,161 +234,109 @@ export function RecordsView({ claims, onOpen }: { claims: Claim[]; onOpen: (id: 
     return [...m.entries()];
   }, [list]);
   return (
-    <div className="wb-page">
-      <header className="wb-page-h">
-        <div><h1>记录</h1><p>我拿到的每一张签和章：谁签的、依据是什么，点开都能查验。</p></div>
+    <>
+      <div className="wb-rec-bar">
+        <div className="wb-ladder">{[...groups].reverse().map(g => <div key={g.key} style={{ ['--c' as string]: g.c }}><b>{g.xs.length}</b><span>{g.name}</span></div>)}</div>
         <div className="wb-seg" role="tablist">
           <button type="button" className={mode === 'trust' ? 'on' : ''} onClick={() => setMode('trust')}>按可信度</button>
           <button type="button" className={mode === 'time' ? 'on' : ''} onClick={() => setMode('time')}>按时间</button>
         </div>
-      </header>
-      {mode === 'trust' ? (
-        <>
-          <div className="wb-ladder">
-            {[...groups].reverse().map(g => <div key={g.key} style={{ ['--c' as string]: g.c }}><b>{g.xs.length}</b><span>{g.name}</span></div>)}
-            <p>可信度逐级提高：本人自述 → 平方核验 → 长期看到 → ATA 认证；事实和推断分开放，不给综合分。</p>
-          </div>
-          {groups.filter(g => g.xs.length).map(g => (
-            <section key={g.key} className="wb-group" style={{ ['--c' as string]: g.c }}>
-              <h2>{g.name}<small>{g.sub}</small><em>{g.xs.length}</em></h2>
-              <div className="wb-rows">{g.xs.map(c => <Row key={c.id} c={c} onOpen={onOpen} />)}</div>
-            </section>
-          ))}
-        </>
-      ) : years.map(([y, xs]) => (
-        <section key={y} className="wb-group year">
-          <h2>{y}<em>{xs.length}</em></h2>
-          <div className="wb-rows">{xs.map(c => <Row key={c.id} c={c} onOpen={onOpen} />)}</div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/* ---------- 空签：四个能直接前往的地方（2026-12-07 主人：赛课大厅、百业模拟、百业真活、ATA 资格考试都能前往，做成几个精美的空签可以交互） ---------- */
-export const GO_PLACES: Array<{ key: string; theme: VisaTheme; type: string; typeEn: string; who: string; url: string; one: string; fields: [string, string][] }> = [
-  { key: 'ata', theme: 'ata', type: 'ATA 考试签', typeEn: 'EXAMINATION · ATA CERTIFIED', who: 'ATA 全美在线 · 资格考试', url: 'https://www.ata.net.cn/', one: '报名资格考试、找授权考点、查成绩',
-    fields: [['EXAM · 科目', '选一门资格考试'], ['SCORE · 成绩', '考完签发'], ['CENTER · 考点', '授权考点'], ['ISSUED · 签发', '——'], ['VALID · 有效', '按科目']] },
-  { key: 'baiye', theme: 'baiye', type: '体验签', typeEn: 'EXPERIENCE · AI 百业', who: 'AI 百业 · 模拟岗位体验', url: 'https://www.aisimjob.com/', one: '挑一个岗位，走完一天的真实工作情境',
-    fields: [['ROLE · 岗位', '挑一个岗位'], ['BAND · 胜任度', '走完签发'], ['SEGMENTS · 段落', '一天 7 段'], ['ISSUED · 签发', '——'], ['ENTRIES · 次数', '可再体验']] },
-  { key: 'work', theme: 'work', type: '真活签', typeEn: 'REAL WORK · 百业真活', who: '百业真活 · 企业出题', url: 'https://www.aisimjob.com/work', one: '接一道企业开放的真活，交付后企业确认',
-    fields: [['TASK · 真活', '接一道企业题'], ['RESULT · 结果', '企业确认'], ['DELIVERY · 交付', '报告 / 作品'], ['ISSUED · 签发', '——'], ['BY · 确认方', '出题企业']] },
-  { key: 'saike', theme: 'saike', type: '赛课签', typeEn: 'COURSE CHALLENGE · 赛课大厅', who: '平方校园 · 赛课大厅', url: 'https://campus-alpha-test.nx1.applysquare.net/saike', one: '玩一场，学一课：13 场真实事件改编的模拟比赛',
-    fields: [['COURSE · 课程', '13 场任选'], ['BEST · 最好成绩', '结课签发'], ['FIELD · 学科', '经管 · 工科 · 计算机'], ['ISSUED · 签发', '——'], ['ENTRIES · 次数', '可再打']] },
-];
-export type GoPlace = (typeof GO_PLACES)[number];
-
-function BlankVisa({ p, holder, avatar, onGo }: { p: GoPlace; holder: string; avatar: string; onGo: (p: GoPlace) => void }) {
-  const v = {
-    theme: p.theme, type: p.type, typeEn: p.typeEn, no: 'BLANK · 待签发',
-    fields: [['HOLDER · 持有人', holder], ...p.fields] as [string, string][],
-    mrz: [mrz(`${p.key.toUpperCase()}<<BLANK<<<<<<<<<`), mrz('<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<')] as [string, string],
-    issuerLine: p.who, issuerEn: p.typeEn,
-  };
-  return (
-    <button type="button" className="wb-blank" onClick={() => onGo(p)} aria-label={`前往${p.who}`}>
-      <Visa v={v} avatar={avatar} qrText={p.url} blank />
-      <span className="wb-blank-veil" aria-hidden />
-      <span className="wb-blank-seal" aria-hidden>空签</span>
-      <span className="wb-blank-go"><b>{p.who}</b><em>{p.one}</em><i>前往 ›</i></span>
-    </button>
-  );
-}
-
-/** 前往：在工作台里用内嵌窗口打开；那边要登录、内嵌里登不上时，点「新窗口打开」 */
-export function WbFrame({ p, onClose }: { p: GoPlace; onClose: () => void }) {
-  return (
-    <div className="wb-frame" role="dialog" aria-label={p.who}>
-      <div className="wb-frame-h">
-        <b>{p.who}</b><span>{new URL(p.url).host}</span>
-        <a href={p.url} target="_blank" rel="noreferrer">新窗口打开 ↗</a>
-        <button type="button" onClick={onClose} aria-label="关掉">×</button>
       </div>
-      <iframe src={p.url} title={p.who} allow="clipboard-write; microphone" />
-    </div>
+      <p className="wb-note">可信度逐级提高：本人自述 → 平方核验 → 长期看到 → ATA 认证；事实和推断分开放，不给综合分、不排名次。</p>
+      {mode === 'trust'
+        ? groups.filter(g => g.xs.length).map(g => (
+          <section key={g.key} className="wb-group" style={{ ['--c' as string]: g.c }}>
+            <h2>{g.name}<small>{g.sub}</small><em>{g.xs.length}</em></h2>
+            <div className="wb-rows">{g.xs.map(c => <Row key={c.id} c={c} onOpen={onOpen} />)}</div>
+          </section>
+        ))
+        : years.map(([y, xs]) => (
+          <section key={y} className="wb-group year">
+            <h2>{y}<em>{xs.length}</em></h2>
+            <div className="wb-rows">{xs.map(c => <Row key={c.id} c={c} onOpen={onOpen} />)}</div>
+          </section>
+        ))}
+    </>
   );
 }
-
-/* ---------- 探索：所有能拿的签 ---------- */
-const ACTS: Array<{ name: string; en: string; pages: PageId[]; note: string }> = [
-  { name: '证明本事', en: 'Prove what you can do', pages: ['verify', 'ata'], note: '平方鉴真、ATA 考试和 AI 能力认证' },
-  { name: '积累本事', en: 'Build what you can do', pages: ['exp', 'work', 'employ', 'entries'], note: 'AI 百业体验、赛课、真活、雇主确认、成长足迹' },
-  { name: '发现本事', en: 'Discover what you can do', pages: ['strength'], note: '长处识别和发展计划' },
+const MANAGE: Array<{ k: ManageTab; t: string; d: string; say: string }> = [
+  { k: 'records', t: '记录', d: '拿到的每一张签和章：谁签的、依据是什么，点开都能查验', say: '帮我看看我的本事里有哪些签，哪张快到期' },
+  { k: 'add', t: '加一条', d: '自己做过的事：经历、作品、证书，盖成「本人填写」的章，可以申请平方核验', say: '我想加一条经历，你问我一下细节' },
+  { k: 'share', t: '分享', d: '按次授权：只开放需要的那几页，到期自动失效，随时撤回', say: '帮我生成一条给 HR 的分享链接' },
+  { k: 'me', t: '定制', d: '昵称、简介、联系方式可见范围、证件照，还有封面和纸张', say: '帮我换个封面，挑一个适合我的' },
 ];
-export function ExploreView({ store, onOpen, onAddDemo, onAsk, holder, avatar }: {
-  store: Store; onOpen: (id: string) => void; onAddDemo: (o: DemoOption) => void; onAsk: (q: string) => void; holder: string; avatar: string;
+export function ManageView({ tab, onTab, claims, onOpen, onAsk, add, share, me }: {
+  tab: ManageTab; onTab: (t: ManageTab) => void; claims: Claim[]; onOpen: (id: string) => void; onAsk: (q: string) => void;
+  add: React.ReactNode; share: React.ReactNode; me: React.ReactNode;
 }) {
-  const [go, setGo] = useState<GoPlace | null>(null);
-  const have = new Map(store.demos.map(d => [d.key, d.id]));
+  const cur = MANAGE.find(m => m.k === tab)!;
   return (
     <div className="wb-page">
       <header className="wb-page-h">
-        <div><h1>探索</h1><p>还能拿哪些签：拿到的点开看，没拿到的直接去拿。{SPRITE_NAME}可以替你约考试、找体验、联系雇主确认。</p></div>
+        <div><div className="wb-eyebrow">本事管理</div><h1>{cur.t}</h1><p>{cur.d}</p></div>
+        <button type="button" className="wb-ask" onClick={() => onAsk(cur.say)}><span className="wb-ask-sp" aria-hidden><Sprite crop="head" state="happy" /></span>也可以直接跟{SPRITE_NAME}说</button>
       </header>
-      <section className="wb-go">
-        <h2>去拿一张新签<small>这四张还空着：点一下直接前往，拿到了就签进你的本事</small></h2>
-        <div className="wb-blanks">{GO_PLACES.map(p => <BlankVisa key={p.key} p={p} holder={holder} avatar={avatar} onGo={setGo} />)}</div>
-      </section>
-      <section className="wb-go">
-        <h2>也可以让{SPRITE_NAME}帮你约<small>雇主确认、实验室课题、大学先修课</small></h2>
-        <div className="wb-cards">
-          {DESTINATIONS.filter(d => !['ata-exam', 'baiye', 'zhenhuo'].includes(d.id)).map(d => (
-            <div key={d.id} className="wb-card" style={{ ['--c' as string]: d.color }}>
-              <div className="wb-card-h"><span className="wb-card-ic" aria-hidden><svg viewBox="-12 -12 24 24" width="22" height="22"><Icon kind={d.icon} x={0} y={0} s={18} col={d.color} /></svg></span><LevelBadge level={d.level} /></div>
-              <b>{d.title}</b>
-              <p>{d.who} · 拿到：{d.gets}</p>
-              <small>{d.time}{d.cost ? ` · ${d.cost}` : ''}{d.fits ? ` · 适合 ${d.fits}` : ''}</small>
-              <button type="button" className="wb-btn" onClick={() => onAsk(`我想${d.title}，帮我看看怎么约`)}>让{SPRITE_NAME}帮我约</button>
-            </div>
-          ))}
-        </div>
-      </section>
-      {ACTS.map(a => {
-        const opts = DEMO_LIB.filter(o => a.pages.includes(o.page));
-        const got = opts.filter(o => have.has(o.key)).length;
-        return (
-          <section key={a.name} className="wb-act">
-            <h2>{a.name}<small>{a.en} · {a.note}</small><em>{got ? `贴了 ${got} 张 · ` : ''}还能拿 {opts.length - got}</em></h2>
-            <div className="wb-cards">
-              {opts.map(o => {
-                const id = have.get(o.key);
-                return (
-                  <div key={o.key} className={`wb-card${id ? ' got' : ''}`} style={{ ['--c' as string]: o.color }}>
-                    <div className="wb-card-h">
-                      <span className="wb-card-ic" aria-hidden><svg viewBox="-12 -12 24 24" width="22" height="22"><Icon kind={o.icon} x={0} y={0} s={18} col={o.color} /></svg></span>
-                      <span className="wb-card-pg">{pageDef(o.page).tab}</span>
-                    </div>
-                    <b>{o.label}</b>
-                    <p>{o.sub}</p>
-                    {id
-                      ? <button type="button" className="wb-btn ghost" onClick={() => onOpen(id)}>已拿到 · 看看</button>
-                      : <button type="button" className="wb-btn" onClick={() => onAddDemo(o)}>贴一张演示</button>}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
-      {go && <WbFrame p={go} onClose={() => setGo(null)} />}
+      <div className="wb-tabs" role="tablist">
+        {MANAGE.map(m => <button key={m.k} type="button" role="tab" aria-selected={tab === m.k} className={tab === m.k ? 'on' : ''} onClick={() => onTab(m.k)}>{m.t}</button>)}
+      </div>
+      {tab === 'records' ? <Records claims={claims} onOpen={onOpen} /> : <div className="wb-panel">{tab === 'add' ? add : tab === 'share' ? share : me}</div>}
     </div>
   );
 }
 
-/** 导航上的数字：记录 = 拿到几张；探索 = 还能拿几种 */
-export function exploreCounts(store: Store, claims: Claim[]) {
-  const have = new Set(store.demos.map(d => d.key));
-  return { got: claims.filter(c => c.page !== 'id' && c.page !== 'access').length, total: DEMO_LIB.filter(o => !have.has(o.key)).length };
-}
-
-/** 功能页外框：分享、定制、加一条这些原有面板放进来，居中、带标题 */
-export function PanelPage({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+/* ---------- 资源大厅：五个大厅一排 + 具体的赛、课、证、岗、活 ---------- */
+const KINDS: Array<{ k: ActKind | 'all'; t: string }> = [{ k: 'all', t: '全部' }, { k: '赛', t: '赛 · 竞赛' }, { k: '课', t: '课 · 赛课' }, { k: '证', t: '证 · 考试' }, { k: '岗', t: '岗 · 岗位体验' }, { k: '活', t: '活 · 真活' }];
+export function HallsView({ store, onGo, onOpen, onAddDemo }: { store: Store; onGo: (p: Portal) => void; onOpen: (id: string) => void; onAddDemo: (o: DemoOption) => void }) {
+  const [kind, setKind] = useState<ActKind | 'all'>('all');
+  const have = new Map(store.demos.map(d => [d.key, d.id]));
+  const acts = ACTIVITIES.filter(x => kind === 'all' || x.kind === kind);
+  const demoFor = (pg: PageId[]) => DEMO_LIB.filter(o => pg.includes(o.page));
   return (
-    <div className="wb-page narrow">
-      <header className="wb-page-h"><div><h1>{title}</h1><p>{note}</p></div></header>
-      <div className="wb-panel">{children}</div>
+    <div className="wb-page wide">
+      <header className="wb-page-h">
+        <div><div className="wb-eyebrow">资源大厅 · 去拿新本事</div><h1>考一场、干一天、打一场比赛、接一道真活</h1><p>拿到了就签进你的本事，翻本事时在对应那一页。点一项在这里直接打开。</p></div>
+      </header>
+      <div className="wb-hallrow">
+        {PORTALS.map(p => (
+          <button key={p.key} type="button" className="wb-hall" style={{ ['--pc' as string]: p.c }} onClick={() => onGo(p)}>
+            <span className="wb-hall-img"><img src={p.ill} alt="" /></span>
+            <span className="wb-hall-t"><small>{p.kicker.split(' · ')[0]}</small><b>{p.hall}</b><em>{p.gets}</em></span>
+          </button>
+        ))}
+      </div>
+      <div className="wb-acts-h">
+        <h2>现在可以去的</h2>
+        <div className="wb-chips">{KINDS.map(x => <button key={x.k} type="button" className={kind === x.k ? 'on' : ''} onClick={() => setKind(x.k)}>{x.t}</button>)}</div>
+      </div>
+      <div className="wb-acts">
+        {acts.map(x => {
+          const p = portalOf(x.portal)!;
+          return (
+            <article key={x.title} className="wb-act" style={{ ['--pc' as string]: p.c }}>
+              <div className="wb-act-h"><span className="wb-act-k">{x.kind}</span><span className="wb-act-pf">{p.kicker.split(' · ')[0]}</span></div>
+              <b>{x.title}</b>
+              <p>{x.line}</p>
+              <div className="wb-act-f"><span>拿到：<i>{x.gets}</i></span><button type="button" onClick={() => onGo({ ...p, hall: x.title, url: x.url })}>前往 <em aria-hidden>→</em></button></div>
+            </article>
+          );
+        })}
+      </div>
+      <p className="wb-note">报名时间、名额和费用以各平台页面为准。</p>
+      <details className="wb-demo">
+        <summary>演示签章库<small>给演示用：不用真的去考、去干，先贴一张样子看看（都标「演示」）</small></summary>
+        <div className="wb-cards">
+          {[...demoFor(['verify', 'ata']), ...demoFor(['exp', 'work', 'employ']), ...demoFor(['strength', 'entries'])].map(o => {
+            const id = have.get(o.key);
+            return (
+              <div key={o.key} className={`wb-card${id ? ' got' : ''}`} style={{ ['--c' as string]: o.color }}>
+                <div className="wb-card-h"><span className="wb-card-ic" aria-hidden><svg viewBox="-12 -12 24 24" width="20" height="20"><Icon kind={o.icon} x={0} y={0} s={16} col={o.color} /></svg></span><span className="wb-card-pg">{pageDef(o.page).tab}</span></div>
+                <b>{o.label}</b><p>{o.sub}</p>
+                {id ? <button type="button" className="wb-btn ghost" onClick={() => onOpen(id)}>已贴上 · 看看</button> : <button type="button" className="wb-btn" onClick={() => onAddDemo(o)}>贴一张演示</button>}
+              </div>
+            );
+          })}
+        </div>
+      </details>
     </div>
   );
 }
-
-export type { Sheet as WbSheet };

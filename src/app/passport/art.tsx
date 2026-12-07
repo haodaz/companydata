@@ -4,6 +4,7 @@
  * 签证贴、出入境章、护照封皮、纸张底纹：全部 SVG + CSS 画（照 vsbp/scratch/ata/visa2.js 的 canvas 版搬过来）。
  * 防伪波纹、玫瑰花纹、全息光、红色流水号、MRZ 两行、二维码；章是双线边框 + 弧形字 + 墨迹不均 + 微微旋转。
  */
+import { BenLogo } from './brand';
 import React, { useEffect, useId, useRef } from 'react';
 import type { StampArt, StampIcon, VisaArt, VisaTheme } from './data';
 import { fitLen, hash, qrPath, seedOf, textW } from './lib';
@@ -125,6 +126,7 @@ export const VISA_THEMES: Record<VisaTheme, { c1: string; c2: string; ink: strin
   ata: { c1: '#FFF6F4', c2: '#F8D3CF', ink: '#B3121C', ink2: '#D99A2B' },
   baiye: { c1: '#FFF7EE', c2: '#FBD8BC', ink: '#B4532A', ink2: '#D99A2B' },
   saike: { c1: '#EEF8F8', c2: '#CBEAE8', ink: '#0A6E73', ink2: '#F0603E' },
+  saikr: { c1: '#FBF7EE', c2: '#EADFC6', ink: '#6E5526', ink2: '#1B3F8F' },
   work: { c1: '#EFFAF5', c2: '#CBEBDD', ink: '#0F7A62', ink2: '#1E9FD6' },
   employ: { c1: '#F1F5FA', c2: '#D2DFEC', ink: '#2E5E8C', ink2: '#B8892E' },
   grant: { c1: '#F3F5FB', c2: '#DCE1F1', ink: '#1D2450', ink2: '#6D5BFF' },
@@ -196,7 +198,7 @@ export function Visa({ v, avatar, qrText, className, style, blank }: { v: VisaAr
       </g>
     );
   })();
-  const micro = (v.theme === 'ata' || v.theme === 'grant' ? 'ATA·全美在线·' : v.theme === 'work' ? 'REALWORK·真活·' : v.theme === 'employ' ? 'EMPLOYER·雇主确认·' : v.theme === 'baiye' ? 'AIBAIYE·百业·' : v.theme === 'saike' ? 'SAIKE·赛课·' : 'VERIFIED·鉴真·').repeat(16);
+  const micro = (v.theme === 'ata' || v.theme === 'grant' ? 'ATA·全美在线·' : v.theme === 'work' ? 'REALWORK·真活·' : v.theme === 'employ' ? 'EMPLOYER·雇主确认·' : v.theme === 'baiye' ? 'AIBAIYE·百业·' : v.theme === 'saike' ? 'SAIKE·赛课·' : v.theme === 'saikr' ? 'SAIKR·赛氪·' : 'VERIFIED·鉴真·').repeat(16);
   return (
     <div ref={fxRef} className={`tp-visa ${className || ''}`} data-finish={fx} style={style}>
       <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={`${v.type} ${v.no}`}>
@@ -403,24 +405,21 @@ const FOIL_STOPS: [string, [string, string]][] = [['0', ['--f1', '#B98E3E']], ['
 export function Cover({ owner, hint, className, look }: { owner?: string; hint?: string; className?: string; look?: Look }) {
   const holder = useHolder();
   const lk = look || holder.look;
+  // 2026-12-07 主人：已经脱离护照的概念了——纯净饱和的纯色封面、主人定稿的「本事」字标、一句「向世界亮出你的本事」
+  const dark = lk?.cover === 'brown';   // 阳光黄上用深色字
+  const fg = dark ? '#1E1B2E' : '#FFFFFF';
   return (
-    <div className={`tp-cover ${className || ''}`}>
-      {lk && <CoverPat kind={lk.pattern} />}
-      <div className="tp-cover-grain" />
-      <div className="tp-cover-spine" />
-      <div className="tp-cover-in">
-        <div className="tp-cover-top">
-          <div className="tp-serif tp-foil tp-cover-brand">ATA 全美在线</div>
-          <div className="tp-mono tp-cover-sub">CERTIFIED BY ATA · 认证</div>
-        </div>
-        <CoverEmblem />
-        <div className="tp-cover-en"><i className="tp-ata-dot" />ATA 认证 · BENSHI</div>
-        <i className="tp-cover-rule" />
-        {owner && <div className="tp-serif tp-cover-owner">{owner}</div>}
-        {lk?.motto && <div className="tp-serif tp-foil tp-cover-motto">「{lk.motto}」</div>}
-        {hint && <div className="tp-cover-hint">{hint}</div>}
+    <div className={`tp-cover bs-cover${dark ? ' bs-dark' : ''} ${className || ''}`}>
+      {lk && lk.pattern !== 'plain' && <CoverPat kind={lk.pattern} />}
+      <i className="bs-blob b1" /><i className="bs-blob b2" /><i className="bs-blob b3" /><i className="bs-dot d1" /><i className="bs-dot d2" />
+      <div className="bs-cv">
+        <div className="bs-cv-top"><span>BENSHI</span><span>ATA 认证</span></div>
+        <BenLogo color={fg} className="bs-cv-logo" />
+        <div className="bs-cv-slogan">向世界<br />亮出你的本事</div>
+        {lk?.motto && <div className="bs-cv-motto">「{lk.motto}」</div>}
+        {owner && <div className="bs-cv-owner">{owner}</div>}
+        {hint && <div className="bs-cv-hint">{hint}</div>}
       </div>
-      <i className="tp-cover-sheen" />
     </div>
   );
 }

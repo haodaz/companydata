@@ -28,7 +28,8 @@ import { COVERS, MOTTO_MAX, PAPERS, PATTERNS, lookVars, type CoverPattern, type 
 import type { OwnerBundle } from './api-types';
 import { QUICK, SpriteFab, SpriteSheet, spriteNudge, useSpriteChat, type Confirm, type ExecResult, type ResultView } from './sprite-chat';
 import { Sprite, SPRITE_NAME } from './sprite';
-import { BookIndex, ChatView, ExploreView, PanelPage, RecordsView, WbNav, exploreCounts, useWide, type WbView } from './workbench';
+import { BookIndex, BookView, ChatView, HallsView, ManageView, WbNav, useWide, type ManageTab, type WbView } from './workbench';
+import { PortalFrame, portalOf, type Portal } from './portals';
 
 type Tab = 'book' | 'add' | 'get' | 'share' | 'me';
 export type OwnerMode = { kind: 'demo' } | { kind: 'real'; bundle: OwnerBundle } | { kind: 'preview'; bundle: OwnerBundle };
@@ -53,6 +54,9 @@ function OwnerView({ store }: { store: Store }) {
   const wide = useWide();
   const [view, setView] = useState<WbView>('chat');
   const [navMin, setNavMin] = useState(false);
+  const [mtab, setMtab] = useState<ManageTab>('records');
+  const [go, setGo] = useState<Portal | null>(null);   // 去拿新本事：在工作台里内嵌打开的大厅或某一项活动
+  const goKey = (k: string) => setGo(portalOf(k) || null);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; n: number } | null>(null);
@@ -78,11 +82,11 @@ function OwnerView({ store }: { store: Store }) {
 
   const ctx: PageCtx = {
     claims, profile, added: store.added, grants: store.grants, onOpen: setOpen, fresh: fresh || undefined, owner: true, maxAdded: store.maxAdded,
-    onAdd: () => setTab('add'), onGet: () => setTab('get'), onLib: p => setLib(p),
+    onAdd: () => setTab('add'), onGet: () => setTab('get'), onLib: p => setLib(p), onGo: wide ? goKey : undefined,
   };
   const sheets = buildSheets({ holder, ctx, demos: demoClaims });
   const pages: BookPage[] = [
-    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开我的本事" onClick={() => go(1)}><Cover owner={`${holder.name}的可信人才档案`} hint="我的本事 · 点一下打开" /></button> },
+    { key: 'cover', tab: '封面', color: COVERS[holder.look.cover].c[1], render: go => <button type="button" className="tp-hit" style={{ inset: 0 }} aria-label="打开我的本事" onClick={() => go(1)}><Cover owner={`${holder.name} 的本事`} hint="我的本事 · 点一下打开" /></button> },
     ...sheets.map((s): BookPage => ({ key: s.key, tab: s.tab, color: s.color, render: () => s.node })),
   ];
   // 加完一条：渲染里调整状态（React 推荐的写法），等新条目出现在某页就翻过去
@@ -95,7 +99,7 @@ function OwnerView({ store }: { store: Store }) {
 
   /** 刚加的一条：翻到它所在的页、只在它身上播一次盖戳 / 贴签动效 */
   const land = (id: string, msg: string) => {
-    setFresh(id); setJump(id); setTab('book'); setView(v => (v === 'chat' ? 'chat' : 'book')); say(msg);
+    setFresh(id); setJump(id); setTab('book'); setView(v => (v === 'chat' || v === 'book' ? v : 'book')); say(msg);
     window.setTimeout(() => setFresh(f => (f === id ? null : f)), 2800);
   };
   const addSelf = (a: Omit<NewSelf, 'id'>) => {
@@ -158,7 +162,7 @@ function OwnerView({ store }: { store: Store }) {
   /** 结果卡「点击查看」：收起对话，护照翻到对应的地方，把变化的那块高亮一下 */
   const viewResult = (v: ResultView) => {
     setChatOpen(false);
-    if (wide && v.kind === 'tab') { setView(v.tab === 'get' ? 'explore' : v.tab); return; }
+    if (wide && v.kind === 'tab') { if (v.tab === 'get') setView('halls'); else { setMtab(v.tab === 'share' ? 'share' : 'me'); setView('manage'); } return; }
     if (v.kind === 'tab') { setTab(v.tab); return; }
     setTab('book');
     if (v.kind === 'claim') { setJump(v.id); setFresh(v.id); window.setTimeout(() => setFresh(f => (f === v.id ? null : f)), 2800); return; }
@@ -179,27 +183,32 @@ function OwnerView({ store }: { store: Store }) {
     const all = [...claims.values()];
     const bookNode = (chrome: number) => (
       <div className={`tp-owner-book${flash ? ' tp-flash' : ''}`}>
-        <Book pages={pages} index={safeIndex} onIndex={setIndex} keys={!open && !lib && !stage} chrome={chrome} side={<BookIndex pages={pages} index={safeIndex} onIndex={setIndex} />} />
+        <Book pages={pages} index={safeIndex} onIndex={setIndex} keys={!open && !lib && !stage && !go} chrome={chrome} side={<BookIndex pages={pages} index={safeIndex} onIndex={setIndex} />} />
       </div>
     );
+    const ask = (q: string) => { setView('chat'); chat.newChat(); window.setTimeout(() => chat.send(q), 0); };
+    const portal = go;
     return (
       <HolderProvider holder={holder}>
         <div className="tp-root wb-root" style={lookVars(holder.look)}>
           <div className="wb">
-            <WbNav view={view} onView={v => { setView(v); if (v === 'chat') chat.setUnread(false); }} holder={holder} counts={exploreCounts(store, all)} collapsed={navMin} onCollapse={() => setNavMin(x => !x)} />
+            <WbNav view={view} onView={v => { setView(v); if (v === 'chat') chat.setUnread(false); }} chat={chat} holder={holder}
+              count={all.filter(c => c.page !== 'id' && c.page !== 'access').length} collapsed={navMin} onCollapse={() => setNavMin(x => !x)}
+              demoTag={holder.demo ? <span className="tp-demo-tag wb-tag">演示数据</span> : <span className="tp-demo-tag beta wb-tag">内测</span>} />
             <main className="wb-main">
-              {view === 'chat' && <ChatView chat={chat} demo={holder.demo} onView={viewResult} book={bookNode(150)} bookTitle={pages[safeIndex]?.tab || ''} onFullBook={() => setView('book')} />}
-              {view === 'book' && <div className="wb-bookpage">{bookNode(110)}</div>}
-              {view === 'records' && <RecordsView claims={all} onOpen={setOpen} />}
-              {view === 'explore' && <ExploreView store={store} holder={holder.name} avatar={profile.avatar} onOpen={setOpen} onAddDemo={addDemo} onAsk={q => { setView('chat'); chat.send(q); }} />}
-              {view === 'add' && <PanelPage title="加一条" note="自己做过的事：经历、作品、证书，盖成「本人填写」的章；可以申请平方核验。"><AddPanel store={store} onAdd={addSelf} onOpen={id => { setView('book'); setJump(id); setOpen(id); }} /></PanelPage>}
-              {view === 'share' && <PanelPage title="分享" note="按次授权：只开放需要的那几页，到期自动失效，随时撤回。"><SharePanel store={store} onRevoke={revoke} onLog={() => { setIndex(accessIndex); setView('book'); }} say={say} /></PanelPage>}
-              {view === 'me' && <PanelPage title="定制" note="昵称、简介、联系方式可见范围、证件照，还有封面和纸张。"><ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
-                onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
-                onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} /></PanelPage>}
+              {view === 'chat' && <ChatView chat={chat} demo={holder.demo} name={profile.nickname || holder.name} onView={viewResult} book={bookNode(150)} bookTitle={pages[safeIndex]?.tab || ''}
+                onFullBook={() => setView('book')} onGo={() => setView('halls')} onPortal={goKey} />}
+              {view === 'book' && <BookView book={bookNode(110)} chat={chat} demo={holder.demo} onView={viewResult} />}
+              {view === 'manage' && <ManageView tab={mtab} onTab={setMtab} claims={all} onOpen={setOpen} onAsk={ask}
+                add={<AddPanel store={store} onAdd={addSelf} onOpen={id => { setView('book'); setJump(id); setOpen(id); }} />}
+                share={<SharePanel store={store} onRevoke={revoke} onLog={() => { setIndex(accessIndex); setView('book'); }} say={say} />}
+                me={<ProfilePanel key={JSON.stringify(profile) + JSON.stringify(holder.look)} store={store} say={say}
+                  onReset={store.reset ? () => { store.reset!(); setIndex(0); say('已恢复演示数据'); } : undefined}
+                  onReplay={() => { setView('book'); setIndex(0); setStage(holder.demo ? 'tour' : 'ceremony'); }} />} />}
+              {view === 'halls' && <HallsView store={store} onGo={setGo} onOpen={setOpen} onAddDemo={addDemo} />}
             </main>
           </div>
-          {holder.demo ? <span className="tp-demo-tag">演示数据</span> : <span className="tp-demo-tag beta">内测</span>}
+          {portal && <PortalFrame p={portal} onClose={() => setGo(null)} />}
           {openClaim && <ClaimDrawer c={openClaim} avatar={profile.avatar} onClose={() => setOpen(null)} actions={actions} shareOrigin={hydrated ? window.location.origin : undefined} />}
           {lib && <DemoLibSheet store={store} filter={lib} onPick={addDemo} onClose={() => setLib(null)} />}
           {stage && <Onboarding stage={stage} store={store} say={say} onStage={setStage} onDone={finishOnboard} goBook={() => { setView('book'); setIndex(0); }} />}

@@ -869,3 +869,29 @@ textarea.tp-input { height: auto; min-height: 76px; padding: 10px 12px; line-hei
 .tp-land .tp-h1 { margin-top: 16px; color: #1E2A4A; }
 .tp-land .tp-h1 em { background: none; -webkit-text-fill-color: currentColor; color: #D33A3A; }
 .tp-btn.navy { background: #1E2A4A; box-shadow: 0 8px 20px rgba(30, 42, 74, .28); color: #fff; }
+
+/* ======== 本事封面（2026-12-07）：纯净饱和的纯色 + 有机色块 + 字标 + 「向世界亮出你的本事」 ======== */
+.tp-cover.bs-cover { background: var(--cv1, #E0484A); color: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .04); border-radius: 6px 14px 14px 6px; }
+.tp-cover.bs-cover::before, .tp-cover.bs-cover::after { display: none; }
+.bs-blob { position: absolute; border-radius: 46% 54% 58% 42% / 52% 40% 60% 48%; pointer-events: none; }
+.bs-blob.b1 { width: 70cqw; height: 62cqw; right: -24cqw; top: -18cqw; background: var(--cv2); }
+.bs-blob.b2 { width: 58cqw; height: 52cqw; left: -22cqw; bottom: 10cqw; background: var(--cv3); border-radius: 58% 42% 40% 60% / 46% 58% 42% 54%; }
+.bs-blob.b3 { width: 34cqw; height: 30cqw; right: 6cqw; bottom: -10cqw; background: #FFC83D; opacity: .95; }
+.bs-cover.bs-dark .bs-blob.b3 { background: #FF7FA8; }
+.bs-dot { position: absolute; width: 7cqw; height: 7cqw; border-radius: 50%; pointer-events: none; }
+.bs-dot.d1 { left: 12cqw; top: 22cqw; background: #FFC83D; }
+.bs-dot.d2 { right: 16cqw; top: 58cqw; width: 4.5cqw; height: 4.5cqw; background: #fff; opacity: .9; }
+.bs-cover.bs-dark .bs-dot.d1 { background: #2F57D6; }
+.bs-cv { position: absolute; inset: 9cqw 9cqw 8cqw; display: flex; flex-direction: column; align-items: flex-start; }
+.bs-cv-top { align-self: stretch; display: flex; justify-content: space-between; font-family: var(--sans); font-size: 2.8cqw; font-weight: 900; letter-spacing: .28em; opacity: .9; }
+.bs-cv-logo { width: 74cqw; margin-top: 16cqw; filter: drop-shadow(0 1.2cqw 0 rgba(0, 0, 0, .12)); }
+.bs-cv-slogan { margin-top: 9cqw; font-family: var(--sans); font-size: 8.4cqw; font-weight: 900; line-height: 1.18; letter-spacing: .02em; }
+.bs-cv-motto { margin-top: 3cqw; font-size: 4cqw; font-weight: 800; opacity: .95; }
+.bs-cv-owner { margin-top: auto; display: inline-flex; align-items: center; gap: 2cqw; padding: 1.6cqw 4cqw; border-radius: 99px; background: rgba(255, 255, 255, .95); color: #1E1B2E; font-size: 3.6cqw; font-weight: 900; box-shadow: 1cqw 1cqw 0 0 rgba(30, 27, 46, .9); }
+.bs-cover.bs-dark .bs-cv-owner { background: #1E1B2E; color: #fff; box-shadow: 1cqw 1cqw 0 0 #fff; }
+.bs-cv-hint { margin-top: 3cqw; font-size: 2.7cqw; font-weight: 800; letter-spacing: .3em; opacity: .8; }
+.bs-cover.bs-dark { color: #1E1B2E; }
+/* 封面细修：字标去掉发闷的投影、口号左对齐、白点别压在字标上 */
+.bs-cv { text-align: left; }
+.bs-cv-logo { filter: none; }
+.bs-dot.d2 { right: 14cqw; top: 112cqw; }

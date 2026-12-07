@@ -1,0 +1,89 @@
+/* 去拿新本事的入口：护照里的空页（pt-page，按书页宽度 cqw 排）、资源大厅大卡（pt-hall）、内嵌窗口（pt-frame） */
+
+/* ---------- 护照里的空页 ---------- */
+.pt-page { position: absolute; inset: 14cqw 7cqw 9cqw; display: flex; flex-direction: column; align-items: center; text-align: center; border-radius: 3cqw;
+  background: radial-gradient(80% 55% at 50% 30%, color-mix(in srgb, var(--pbg) 92%, transparent), transparent 75%); }
+.pt-blank { align-self: stretch; display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; padding: 0 1cqw 1.6cqw; border-bottom: .3cqw dashed color-mix(in srgb, var(--pc) 35%, transparent); }
+.pt-blank span { font-size: 2.6cqw; font-weight: 800; letter-spacing: .3em; color: color-mix(in srgb, var(--pc) 70%, #000); }
+.pt-blank em { font-style: normal; font-family: var(--mono); font-size: 1.9cqw; letter-spacing: .12em; color: color-mix(in srgb, var(--pc) 55%, transparent); }
+.pt-ill { width: 58cqw; height: 40cqw; margin: 3cqw 0 1cqw; display: grid; place-items: center; }
+.pt-ill { overflow: hidden; }
+.pt-ill img { height: 100%; width: auto; max-width: 100%; object-fit: contain; mix-blend-mode: multiply; user-select: none; }
+.pt-k { font-size: 2.3cqw; font-weight: 800; letter-spacing: .16em; color: var(--pc); }
+.pt-t { margin-top: 1.4cqw; font-family: var(--serif); font-size: 6.4cqw; font-weight: 900; line-height: 1.2; color: var(--navy); letter-spacing: .04em; }
+.pt-l { margin: 2cqw 2cqw 0; font-size: 3cqw; line-height: 1.65; color: #4A5274; }
+.pt-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2cqw; margin-top: 2.6cqw; }
+.pt-tags i { font-style: normal; font-size: 2.4cqw; font-weight: 700; padding: .6cqw 2cqw; border-radius: 99px; color: color-mix(in srgb, var(--pc) 85%, #000); background: color-mix(in srgb, var(--pc) 9%, #fff); box-shadow: inset 0 0 0 .2cqw color-mix(in srgb, var(--pc) 22%, transparent); }
+.pt-gets { margin-top: 2.4cqw; font-size: 2.6cqw; color: var(--mu); }
+.pt-gets b { color: var(--pc); }
+.tp-root .pt-page .pt-go { position: relative; inset: auto; margin-top: auto; display: inline-flex; align-items: center; gap: 1.6cqw; height: 9cqw; padding: 0 6cqw; border-radius: 99px; border: 0;
+  background: var(--pc); color: #fff; font-size: 3.4cqw; font-weight: 800; letter-spacing: .06em; cursor: pointer;
+  box-shadow: 0 1.4cqw 3.4cqw color-mix(in srgb, var(--pc) 35%, transparent); transition: transform .15s, box-shadow .15s; }
+.tp-root .pt-page .pt-go:hover { transform: translateY(-.4cqw); box-shadow: 0 2cqw 4.4cqw color-mix(in srgb, var(--pc) 45%, transparent); }
+
+/* ---------- 资源大厅大卡 ---------- */
+.pt-hall { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; min-height: 280px; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(120% 120% at 100% 100%, color-mix(in srgb, var(--pc) 10%, transparent), transparent 60%), var(--pbg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 16%, transparent), 0 16px 40px rgba(29, 36, 80, .08); }
+.pt-hall-t { padding: 26px 0 24px 28px; display: flex; flex-direction: column; }
+.pt-hall .pt-k { font-size: 12px; letter-spacing: .18em; }
+.pt-hall h2 { margin: 8px 0 0; font-family: var(--serif); font-size: 26px; font-weight: 900; color: var(--navy); letter-spacing: .04em; }
+.pt-hall p { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: #4A5274; }
+.pt-hall .pt-tags { justify-content: flex-start; gap: 6px; margin-top: 14px; }
+.pt-hall .pt-tags i { font-size: 12px; padding: 3px 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 22%, transparent); }
+.pt-hall .pt-gets { margin-top: 12px; font-size: 13px; }
+.pt-hall-go { margin-top: auto; padding-top: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tp-root .pt-hall .pt-go { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--pc); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--pc) 30%, transparent); transition: transform .15s; }
+.tp-root .pt-hall .pt-go:hover { transform: translateY(-2px); }
+.pt-hall-ill { display: grid; place-items: center end; padding: 18px 18px 18px 0; }
+.pt-hall-ill img { width: 100%; max-height: 250px; object-fit: contain; mix-blend-mode: multiply; }
+
+/* ---------- 内嵌窗口 ---------- */
+.pt-frame { position: fixed; z-index: 40; top: 14px; right: 14px; bottom: 14px; left: 14px; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  background: #fff; box-shadow: 0 0 0 1px rgba(29, 36, 80, .1), 0 30px 80px rgba(29, 36, 80, .28); }
+.wb-root .pt-frame { left: calc(var(--wb-nav-w, 216px) + 14px); }
+.pt-frame-h { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #FBF8F1; }
+.pt-frame-h i { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); }
+.pt-frame-h b { font-size: 14px; }
+.pt-frame-h span { font-size: 12px; color: var(--mu); font-family: var(--mono); }
+.pt-frame-h a { margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--v); text-decoration: none; }
+.pt-frame-h button { width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; font-size: 20px; color: var(--mu); cursor: pointer; }
+.pt-frame iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+
+/* ======== 质感：各自的颜色只留在小标题和标签上；按钮统一墨蓝底金箭头；卡面是纸，带一圈很淡的同色防伪花纹 ======== */
+.pt-page { background: radial-gradient(70% 45% at 50% 32%, color-mix(in srgb, var(--pbg) 80%, transparent), transparent 75%); }
+.pt-ill { margin: 2.4cqw 0 2.6cqw; }
+.pt-k { color: color-mix(in srgb, var(--pc) 82%, #000); }
+.pt-tags i { color: #4A4F68; background: rgba(255, 252, 246, .9); box-shadow: inset 0 0 0 .2cqw color-mix(in srgb, var(--pc) 28%, transparent); }
+.pt-gets b { color: color-mix(in srgb, var(--pc) 85%, #000); }
+.tp-root .pt-page .pt-go { background: #171A3A; color: #F5EEDD; box-shadow: inset 0 0 0 .3cqw rgba(215, 181, 110, .55), 0 1.6cqw 3.6cqw -1cqw rgba(23, 26, 58, .45); }
+.tp-root .pt-page .pt-go span { color: #D7B56E; }
+.pt-hall { background:
+    radial-gradient(60% 80% at 92% 60%, color-mix(in srgb, var(--pc) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, #FFFCF6, #FBF6EC);
+  box-shadow: 0 0 0 1px rgba(169, 130, 63, .30), 0 0 0 5px rgba(255, 252, 246, .65), 0 0 0 6px rgba(169, 130, 63, .12), 0 26px 50px -30px rgba(23, 26, 58, .40); }
+.pt-hall::before { content: ''; position: absolute; left: 28px; top: 0; width: 64px; height: 3px; background: var(--pc); opacity: .8; }
+.pt-hall h2 { color: #171A3A; }
+.tp-root .pt-hall .pt-go { background: #171A3A; color: #F5EEDD; box-shadow: inset 0 0 0 1px rgba(215, 181, 110, .55), 0 10px 20px -12px rgba(23, 26, 58, .55); }
+.tp-root .pt-hall .pt-go span { color: #D7B56E; }
+.pt-hall .pt-tags i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 28%, transparent); }
+.pt-frame-h { background: #FBF6EC; border-bottom: 1px solid rgba(169, 130, 63, .3); }
+
+/* ======== 暖调 + 场景图（2026-12-07）======== */
+.pt-ill { width: 72cqw; height: 48cqw; margin: 2cqw 0 2.6cqw; border-radius: 3.2cqw; overflow: hidden; box-shadow: 0 2cqw 5cqw -3cqw rgba(226, 115, 74, .45); }
+.pt-ill img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: normal; }
+.pt-blank span { color: var(--pc); }
+.tp-root .pt-page .pt-go { background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 80%, #fff), var(--pc)); color: #fff; box-shadow: 0 1.8cqw 3.6cqw -1.2cqw color-mix(in srgb, var(--pc) 70%, transparent); }
+.tp-root .pt-page .pt-go span { color: #fff; }
+.pt-tags i { color: #5F5262; background: #fff; }
+.pt-frame-h { background: #FFF7EF; border-bottom: 1px solid rgba(226, 115, 74, .2); }
+
+/* ======== 年轻 ins 风：白纸、插画撑场、黑色胶囊按钮 ======== */
+.pt-page { background: none; }
+.pt-ill { box-shadow: none; border-radius: 0; width: 78cqw; height: 52cqw; }
+.pt-ill img { object-fit: contain; }
+.pt-t { font-family: var(--sans); font-weight: 900; letter-spacing: 0; color: #1E1B2E; }
+.tp-root .pt-page .pt-go { background: #1E1B2E; color: #fff; box-shadow: 1.2cqw 1.2cqw 0 0 var(--pc); }
+.tp-root .pt-page .pt-go:hover { transform: translate(-.4cqw, -.4cqw); box-shadow: 1.6cqw 1.6cqw 0 0 var(--pc); }
+.pt-blank span { color: var(--pc); }

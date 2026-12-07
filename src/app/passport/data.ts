@@ -9,11 +9,11 @@
 /* ---------- 基本类型 ---------- */
 export type Level = 'self' | 'vs' | 'platform' | 'enterprise' | 'ata';
 export type Status = 'valid' | 'declared' | 'pending' | 'review' | 'expired' | 'revoked';
-export type IssuerId = 'joint' | 'ata' | 'vs' | 'baiye' | 'campus' | 'platform' | 'enterprise' | 'employer' | 'intern' | 'self';
+export type IssuerId = 'joint' | 'ata' | 'vs' | 'baiye' | 'campus' | 'saikr' | 'platform' | 'enterprise' | 'employer' | 'intern' | 'self';
 export type PageId = 'id' | 'self' | 'verify' | 'ata' | 'exp' | 'work' | 'employ' | 'strength' | 'entries' | 'access';
 export type StampShape = 'round' | 'rect' | 'oval' | 'tag' | 'cham';
 export type StampIcon = 'plane' | 'star' | 'pen' | 'book' | 'check' | 'chip' | 'case' | 'ata' | 'eye' | 'lock';
-export type VisaTheme = 'vs' | 'ata' | 'baiye' | 'saike' | 'work' | 'employ' | 'grant';
+export type VisaTheme = 'vs' | 'ata' | 'baiye' | 'saike' | 'saikr' | 'work' | 'employ' | 'grant';
 
 export interface Evidence { label: string; detail: string; ok?: boolean | 'review' }
 export interface StampArt { shape: StampShape; top: string; bottom?: string; main: string; sub?: string; date?: string; icon: StampIcon; color: string }
@@ -87,6 +87,7 @@ export const ISSUERS: Record<IssuerId, { name: string; en: string }> = {
   vs: { name: '平方创想 · 鉴真', en: 'VERIFIED BY VISIONSQUARE · 鉴真与画像支持' },
   baiye: { name: 'AI 百业', en: 'AI 百业 · 模拟岗位体验平台' },
   campus: { name: '平方校园 · 赛课大厅', en: '平方校园 · 玩一场，学一课' },
+  saikr: { name: '赛氪', en: '赛氪 · 全国大学生竞赛平台' },
   platform: { name: '场景平台', en: 'SCENE PLATFORM · 来看本事、给本事盖章' },
   enterprise: { name: '某连锁零售', en: '企业出题 · 经真活台确认' },
   employer: { name: '某食品企业', en: '在职单位 · 人力资源部回函' },
@@ -318,6 +319,38 @@ export const CLAIMS: Claim[] = [
     facts: [['阶段', '大学 · 大二暑假']],
     code: 'AI100-5DA1-P7M2', hash: 'sha256:2f80…cc14',
     stamp: { shape: 'oval', top: 'AI 百业 · 体验', icon: 'case', main: '5.8 入门', date: '数据分析师 · 2022.07', color: '#8A3B18' },
+  },
+
+  /* 竞赛签：赛氪（演示数据：韩梅梅是虚构人物；证书在赛氪的证书查询里对上） */
+  {
+    id: 'BS-CL-0403', page: 'exp', title: '竞赛签 · 全国大学生英语竞赛', issuer: 'saikr',
+    statement: '大二参加全国大学生英语竞赛（NECCS · C 类），获全国三等奖；证书在赛氪证书查询里对上。',
+    issuedAt: '2022.05.29', validUntil: '长期', level: 'platform', status: 'valid',
+    method: '竞赛主办方评奖，赛氪发放电子证书；本事按证书编号在赛氪证书查询里逐项核对。',
+    evidence: [{ label: '获奖证书', detail: '全国三等奖 · C 类（非英语专业）', ok: true }, { label: '证书查询', detail: '赛氪证书查询：姓名、学校、编号对上', ok: true }],
+    facts: [['阶段', '大学 · 大二'], ['竞赛', 'NECCS · C 类']],
+    code: 'SKR-2205-NE3C', hash: 'sha256:7b12…e04a',
+    visa: {
+      theme: 'saikr', type: '竞赛签', typeEn: 'COMPETITION · NECCS', no: 'SKR-2205-NE3C',
+      fields: [['HOLDER · 持有人', '韩梅梅'], ['CONTEST · 竞赛', '全国大学生英语竞赛'], ['AWARD · 奖项', '全国三等奖'], ['TRACK · 类别', 'C 类 · 非英语专业'], ['ISSUED · 签发', '2022.05.29'], ['CHECKED · 核对', '证书查询对上']],
+      mrz: [mrz(`C<CHN${N}<<NECCS<<C`), mrz('SKR2205NE3CCHN<<AWARD3<<NATIONAL')],
+      issuerLine: '赛氪 · 全国大学生竞赛平台', issuerEn: 'SAIKR · COMPETITION CERTIFIED',
+    },
+  },
+  {
+    id: 'BS-CL-0404', page: 'exp', title: '竞赛签 · 全国大学生英语词汇大赛', issuer: 'saikr',
+    statement: '大三参加《英语世界》杯全国大学生英语词汇大赛，获省级二等奖；证书由赛氪发放。',
+    issuedAt: '2023.06.18', validUntil: '长期', level: 'platform', status: 'valid',
+    method: '线上赛，主办方评奖，赛氪发放电子证书；本事按证书编号核对。',
+    evidence: [{ label: '获奖证书', detail: '省级二等奖', ok: true }, { label: '证书查询', detail: '赛氪证书查询：编号对上', ok: true }],
+    facts: [['阶段', '大学 · 大三'], ['竞赛', '《英语世界》杯词汇大赛']],
+    code: 'SKR-2306-VC2P', hash: 'sha256:c3a9…51d7',
+    visa: {
+      theme: 'saikr', type: '竞赛签', typeEn: 'COMPETITION · VOCABULARY', no: 'SKR-2306-VC2P',
+      fields: [['HOLDER · 持有人', '韩梅梅'], ['CONTEST · 竞赛', '英语词汇大赛'], ['AWARD · 奖项', '省级二等奖'], ['CUP · 杯', '《英语世界》杯'], ['ISSUED · 签发', '2023.06.18'], ['CHECKED · 核对', '证书查询对上']],
+      mrz: [mrz(`C<CHN${N}<<VOCAB<<CUP`), mrz('SKR2306VC2PCHN<<AWARD2<<PROVINCE')],
+      issuerLine: '赛氪 · 全国大学生竞赛平台', issuerEn: 'SAIKR · COMPETITION CERTIFIED',
+    },
   },
 
   /* 真活签 */

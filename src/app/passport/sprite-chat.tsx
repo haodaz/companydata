@@ -51,6 +51,13 @@ export function spriteNudge(demo: boolean, claims: Claim[]): Nudge | null {
 const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,4}\s*/gm, '');
 type View = { kind: 'me' | 'ai' | 'tool'; text: string; key: string } | { kind: 'card'; card: Card; key: string } | { kind: 'result'; summary: string; view?: ResultView; key: string } | { kind: 'options'; options: Options; key: string };
 
+/** 和签签的对话历史（2026-12-07 主人：新对话是我和签签的 AI 交流，侧导航下半截是对话历史）：先存在这台设备的浏览器里，按护照号分开 */
+export interface Conv { id: string; title: string; at: number; views: View[]; msgs: Msg[] }
+const convKey = (store: Store) => `bs:chats:${store.holder.passportNo || 'demo'}`;
+const newConvId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+function readConvs(k: string): Conv[] { try { const v = JSON.parse(window.localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
+function writeConvs(k: string, v: Conv[]) { try { window.localStorage.setItem(k, JSON.stringify(v)); } catch { /* 写不进去就算了 */ } }
+
 export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c: Confirm) => Promise<ExecResult>; onDone?: (c: Confirm, ok: boolean) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [views, setViews] = useState<View[]>([]);
@@ -121,7 +128,25 @@ export function useSpriteChat({ store, exec, onDone }: { store: Store; exec: (c:
     onDone?.(c, ok);
     call({ results: [{ id: c.id, name: c.name, content }] });
   };
-  return { msgs, views, live, busy, state, unread, setUnread, send, answer };
+  // ---- 对话历史 ----
+  const ck = convKey(store);
+  const [convId, setConvId] = useState(newConvId);
+  const [convs, setConvs] = useState<Conv[]>([]);
+  useEffect(() => { setConvs(readConvs(ck)); }, [ck]);
+  useEffect(() => {
+    if (busy || !views.length) return;
+    const first = views.find(v => v.kind === 'me') as { text?: string } | undefined;
+    const title = String(first?.text || '新对话').replace(/\s+/g, ' ').slice(0, 26);
+    setConvs(cur => { const next = [{ id: convId, title, at: Date.now(), views, msgs: msgsRef.current }, ...cur.filter(c => c.id !== convId)].slice(0, 40); writeConvs(ck, next); return next; });
+  }, [views, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newChat = () => { if (busy) return; setViews([]); setMsgs([]); msgsRef.current = []; setLive(''); setConvId(newConvId()); };
+  const openConv = (id: string) => {
+    if (busy) return;
+    const c = convs.find(x => x.id === id); if (!c) return;
+    n.current = c.views.length + 1000; setViews(c.views); setMsgs(c.msgs); msgsRef.current = c.msgs; setLive(''); setConvId(id);
+  };
+  const removeConv = (id: string) => { setConvs(cur => { const next = cur.filter(c => c.id !== id); writeConvs(ck, next); return next; }); if (id === convId) newChat(); };
+  return { msgs, views, live, busy, state, unread, setUnread, send, answer, convId, convs, newChat, openConv, removeConv };
 }
 export type SpriteChat = ReturnType<typeof useSpriteChat>;
 
