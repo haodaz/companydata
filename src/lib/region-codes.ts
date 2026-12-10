@@ -266,8 +266,29 @@ export function resolveCompanyRegion(input: { country?: any; province?: any; cit
   return { country: r.country, province, city: r.city, county_area: countyOf(countyText, r.city, province) };
 }
 
+/**
+ * 公司电话 / 邮箱：信源打了码的（021-5080****、131****9973、i***@x.com）不是真号码，不入库（数据部门 12-10）。
+ * 多个号码「；」隔开的逐个看，只去掉打码那个；「021-64336865*510」这种单个 * 是分机，写成「转」。
+ */
+export const maskedContact = (v: string) => /[*＊]{2,}/.test(v);
+export function cleanContactValue(v: any, kind: 'phone' | 'email'): any {
+  if (typeof v !== 'string' || !/[*＊]/.test(v)) return v;
+  const parts = v.split(/\s*[；;]\s*/).map(x => x.trim()).filter(Boolean)
+    .filter(x => !maskedContact(x))
+    .map(x => kind === 'phone' ? x.replace(/(\d)[*＊](\d{1,6})$/, '$1转$2') : x);
+  return parts.length ? parts.join('；') : null;
+}
+export function cleanCompanyContacts<T extends Record<string, any>>(u: T): T {
+  if (!('info_phone' in u) && !('info_email' in u)) return u;
+  const out: Record<string, any> = { ...u };
+  if ('info_phone' in out) out.info_phone = cleanContactValue(out.info_phone, 'phone');
+  if ('info_email' in out) out.info_email = cleanContactValue(out.info_email, 'email');
+  return out as T;
+}
+
 /** 写库前调：只改这次要写的地区字段，其他级别用现有的值帮着判断（只改县区时要知道在哪个城市） */
 export function normalizeCompanyRegion<T extends Record<string, any>>(updates: T, current?: Record<string, any> | null): T {
+  updates = cleanCompanyContacts(updates);   // 所有企业写库都走这里，顺手把打码的电话 / 邮箱去掉
   if (!COMPANY_REGION_KEYS.some(k => k in updates)) return updates;
   const pick = (o?: Record<string, any> | null) => Object.fromEntries(COMPANY_REGION_KEYS.filter(k => o?.[k] != null && o[k] !== '').map(k => [k, o![k]]));
   const r = resolveCompanyRegion({ ...pick(current), ...pick(updates) });

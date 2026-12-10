@@ -160,7 +160,7 @@ Field definitions:
 - company_type: ${Object.keys(COMPANY_TYPE_LABELS).join('|')}; kind (legal form): ${Object.keys(KIND_LABELS).join('|')}.
 - stock_code "EXCHANGE: TICKER"; info_founding_year integer; company_scale headcount text with year; company_employees integer (参保人数 / employees) ; operating_revenue & profit latest fiscal year text with currency; registered_capital / paid_in_capital text with currency; unified_social_credit_code 18-char code (mainland China entities only).
 - continent asia|europe|america|south_america|africa|oceania; country (中文); province (中文, mainland China only); city; county_area (区 / 县); address (HQ postal address); registration_address.
-- legal_representative / chairman / ceo_general_manager / cto names; info_email / info_phone (official contact); year_report_address (URL of latest annual report or IR page).
+- legal_representative / chairman / ceo_general_manager / cto names; info_email / info_phone (official contact; if the source masks digits/letters with * — e.g. 021-5080****, i***@x.com — leave it null, never copy a masked value); year_report_address (URL of latest annual report or IR page).
 - business_range (经营范围, from business registration); one_sentence (≤ 30 字); introduction (3–5 sentences 中文); company_specialties (核心业务领域); product_area (主要产品 / 服务).
 - fortune_global_rank integer + ranking_year; type_label: array from ${Object.keys(TYPE_LABEL_LABELS).join('|')}.`,
 
