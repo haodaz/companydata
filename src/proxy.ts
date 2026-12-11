@@ -98,6 +98,8 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith('/api/work/') && !pathname.startsWith('/api/work/companies')) return NextResponse.next();
     // 飞轮信号接入：以后的 ToC 带 FLYWHEEL_INGEST_KEY，没有登录态；放进去由路由自己验密钥
     if (pathname === '/api/flywheel/signal' && req.method === 'POST' && req.headers.get('x-flywheel-key')) return NextResponse.next();
+    // 潜历实战任务推送 / 定时拉取：不带登录态，带 Bearer（QIANLI_TASK_INGEST_TOKEN / CRON_SECRET），路由自己验（迁移 080）
+    if (pathname === '/api/qianli-tasks/ingest' && req.headers.get('authorization')) return NextResponse.next();
     // 「受邀」标记只能由这里打：客户端自己带来的一律先剥掉
     const headers = new Headers(req.headers);
     headers.delete(INVITED); headers.delete(INVITED_BY); headers.delete(LAB_GUEST);

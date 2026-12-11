@@ -22,6 +22,7 @@ const NAV: NavItem[] = [
   { key: 'tool-company', icon: <ProfileOutlined />,    label: '企业画像工具',  path: '/admin/tool-company', group: '采集工具', badge: '新' },
   { key: 'tool-competition', icon: <TrophyOutlined />,  label: '企业赛事雷达',  path: '/admin/tool-competition', group: '采集工具', badge: '新' },
   { key: 'tool-standard', icon: <BookOutlined />,     label: '行业标准获取',  path: '/admin/tool-standard', group: '采集工具', badge: '新' },
+  { key: 'qianli-tasks', icon: <ApiOutlined />,        label: '潜历实战任务',  path: '/admin/qianli-tasks', group: '采集工具', badge: '新' },   // 潜历任务 → 岗位库（迁移 080）
   { key: 'basket',       icon: <ShoppingOutlined />,   label: '数据外采篮',    path: '/basket',            group: '采集工具', badge: '新', newWindow: true },   // 人机协同采集：插件下载 + 使用说明 + 口令 + 待采清单
   { key: 'db-company',   icon: <BankOutlined />,       label: '企业实体库',    path: '/admin/db-company',   group: '数据资产' },
   { key: 'db-supplier',  icon: <ShopOutlined />, label: '科研仪器厂商',  path: '/admin/db-supplier',  group: '数据资产', badge: '新' },

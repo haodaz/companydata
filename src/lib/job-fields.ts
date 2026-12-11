@@ -52,6 +52,7 @@ export const SENIORITY_LABELS: Record<string, string> = {
 export const JOB_SOURCE_LABELS: Record<string, string> = {
   official: '企业官网', beisen: '北森', hotjob: 'Hotjob', moka: 'Moka', feishu: '飞书招聘', dayee: '大易',
   workday: 'Workday', greenhouse: 'Greenhouse', lever: 'Lever', other_ats: '其他招聘系统', third_party: '第三方招聘站',
+  qianli_task: '潜历实战任务',   // 潜历任务带来的岗位（迁移 080）
 };
 const SOURCE_HOSTS: [string, RegExp][] = [
   ['beisen', /(^|\.)(zhiye\.com|beisen\.com|italent\.cn)$/], ['hotjob', /(^|\.)hotjob\.cn$/], ['moka', /(^|\.)mokahr\.com$/],
@@ -196,6 +197,7 @@ export const JOB_FIELDS: JobFieldDef[] = [
   // ── 数据部门 10-14：来源 = 所属企业的名单批次；招聘渠道（原来的「来源」）单独一列；中英文字段由 scripts/fix-1014.mts --only job-lang 翻译回填（不进提取提示词） ──
   { key: 'source', label: '来源', kind: 'string', group: 'link', derived: true, hint: '所属企业在数据部门名单里的批次：潜历一批 / 潜历二批 / ted / 其他（和企业的来源一致）。' },
   { key: 'recruit_channel', label: '招聘渠道', kind: 'enum', group: 'link', derived: true, options: JOB_SOURCE_LABELS, hint: '按岗位链接 / 来源页域名推出的招聘渠道。' },
+  { key: 'qianli_task_ids', label: '潜历实战任务 ID', kind: 'string', group: 'link', derived: true, hint: '这个岗位对应的潜历实战任务（任务 flora_external_id，多个用 | 隔开）。任务进来时自动追加，不改岗位内容；在「潜历实战任务」页处理（迁移 080）。' },
   { key: 'name_lang_cn', label: '名称 (Cn)', kind: 'text', group: 'content', derived: true, hint: '名称（中文）。' },
   { key: 'name_lang_en', label: '名称 (En)', kind: 'text', group: 'content', derived: true, hint: '名称（英文）。' },
   { key: 'description_lang_cn', label: '介绍 (Cn)', kind: 'text', group: 'content', derived: true, hint: '介绍（中文）。' },
