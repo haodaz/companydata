@@ -108,9 +108,20 @@ export async function createJobFromTask(t: QianliTask, companyId: number): Promi
   return data.id;
 }
 
+/** 订阅平台：任务挂上了这家企业的岗位，潜历就得能调到这家企业 → companies.subscription_platform 补 qianli（只追加，不动别的值；姜贺 12-14 同意） */
+async function ensureQianliSubscription(companyId: number) {
+  const { data: c } = await db.from('companies').select('subscription_platform').eq('id', companyId).maybeSingle();
+  if (!c) return;
+  const cur: string[] = c.subscription_platform || [];
+  if (cur.includes('qianli')) return;
+  const { error } = await db.from('companies').update({ subscription_platform: [...cur, 'qianli'] }).eq('id', companyId);
+  if (error) throw error;
+}
+
 async function save(taskId: string, patch: Record<string, any>) {
   const { error } = await db.from('qianli_tasks').update({ ...patch, updated_at: new Date().toISOString() }).eq('task_id', taskId);
   if (error) throw error;
+  if (patch.company_id && ['linked', 'created'].includes(patch.match_status)) await ensureQianliSubscription(patch.company_id);
 }
 
 /** 自动处理一个任务（见文件头） */
