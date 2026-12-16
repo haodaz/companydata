@@ -17,6 +17,7 @@ import { resolveCompanyId } from '@/lib/company-match';
 import { normCity } from '@/lib/job-fields';
 import { jobDedupeKey } from '@/lib/job-store';
 import { applyJobDefaults } from '@/lib/job-defaults';
+import { tagAndSave } from '@/lib/job-tagging';
 
 export type QianliTask = {
   task_id: string; share_token?: string | null; title?: string | null; task_status?: string | null;
@@ -88,6 +89,23 @@ export async function jobCandidates(companyId: number, t: QianliTask) {
 
 const JOB_TYPE: Record<string, string> = { company_internship: 'intern', campus_fulltime: 'graduate', social_position: 'full_time' };
 
+// 这次请求里新建的岗位：请求返回后再统一 AI 补全（after），不拖慢潜历推送
+const createdJobIds = new Set<number>();
+
+/**
+ * 潜历任务新建的岗位 AI 补全（姜贺 12-14）：任务只带岗位名 / 城市 / 职责 / 经验要求，
+ * 再按岗位库入库同一套打标签：相关专业、相关职业、四个经验 / 技能标签（含职责_经验标签 exp_labels_jd）、潜历职能 / 特色标签。人工锁定的不动。
+ */
+export async function enrichCreatedJobs(ids?: number[]) {
+  const list = ids ?? [...createdJobIds];
+  if (!ids) createdJobIds.clear();
+  if (!list.length) return 0;
+  const cheap = process.env.CHEAP_MODEL || process.env.DEFAULT_MODEL || '';
+  const strong = process.env.DEFAULT_MODEL || process.env.CHEAP_MODEL || '';
+  if (!cheap) return 0;
+  return tagAndSave(list, cheap, { strongModel: strong }).catch(e => { console.error('[qianli-tasks] 岗位补全失败', e?.message || e); return 0; });
+}
+
 /** 认不上时新建岗位（待审核），只填任务带来的信息 */
 export async function createJobFromTask(t: QianliTask, companyId: number): Promise<number> {
   const { data: co } = await db.from('companies').select('name').eq('id', companyId).single();
@@ -105,6 +123,7 @@ export async function createJobFromTask(t: QianliTask, companyId: number): Promi
   job.dedupe_key = jobDedupeKey({ name: t.role!, location: t.jd_city }, companyId, company, '');
   const { data, error } = await db.from('jobs').insert(job).select('id').single();
   if (error) throw error;
+  createdJobIds.add(data.id);
   return data.id;
 }
 

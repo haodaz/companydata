@@ -58,6 +58,8 @@ export async function GET(request: Request) {
     if (get('publishTo')) query = query.lte('official_publish_date', get('publishTo'));
     if (get('publish') === 'none') query = query.is('official_publish_date', null);
     if (get('missingJd') === '1') query = query.or('responsibilities.is.null,responsibilities.eq.');
+    // 潜历实战任务关联的岗位（姜贺 12-14：方便优先审核）
+    if (get('qianli') === '1') query = query.not('qianli_task_ids', 'is', null);
     // 「未审核」和「待审核」是一个意思（数据部门 10-30）：pending = 没标的 + 待审核
     if (get('review') === 'pending') query = query.or('human_review_status.is.null,human_review_status.eq.review');
     else if (get('review') === 'none') query = query.is('human_review_status', null);
@@ -83,7 +85,7 @@ export async function GET(request: Request) {
     if (searchParams.get('withStats') === '1') {
       // 让数据库直接数（只回数字），缓存 60 秒；以前是把全库岗位连职责全文拉回来自己数
       // 卡片按当前筛选数（缓存键带上筛选条件）；来源下拉的数量仍是全库口径
-      const filterKey = ['search', 'jobType', 'season', 'remote', 'status', 'overseas', 'companyId', 'flag', 'ids', 'source', 'publishFrom', 'publishTo', 'publish', 'missingJd', 'review', 'comp', 'link', 'deleted'].map(k => `${k}=${get(k)}`).join('&');
+      const filterKey = ['search', 'jobType', 'season', 'remote', 'status', 'overseas', 'companyId', 'flag', 'ids', 'source', 'publishFrom', 'publishTo', 'publish', 'missingJd', 'review', 'comp', 'link', 'deleted', 'qianli'].map(k => `${k}=${get(k)}`).join('&');
       const r = await cachedStats(`jobs?${filterKey}`, async () => {
         const live = (q: any) => q.not('if_delete', 'is', true);
         const st = await countMany('jobs', {

@@ -6,10 +6,10 @@
  *   POST { action: 'import', tasks: [...] }         人工贴 JSON（数组，或 { data: [] }）
  *   POST { action: 'manual', task_id, op, arg }     op = company / link / create / ignore / reset
  */
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { getSessionUser } from '@/lib/session';
-import { ingestTasks, pullFeed, manualAction, jobCandidates } from '@/lib/qianli-tasks';
+import { ingestTasks, pullFeed, manualAction, jobCandidates, enrichCreatedJobs } from '@/lib/qianli-tasks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +47,7 @@ export async function POST(req: Request) {
   if (!u) return NextResponse.json({ ok: false, error: '没有权限' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   try {
+    after(() => enrichCreatedJobs());   // 这次新建的岗位（拉取 / 贴 JSON / 人工新建）返回后 AI 补全
     if (body.action === 'pull') return NextResponse.json({ ok: true, ...(await pullFeed()) });
     if (body.action === 'import') {
       const arr = Array.isArray(body.tasks) ? body.tasks : body.tasks?.data || body.tasks?.tasks || (body.tasks ? [body.tasks] : []);

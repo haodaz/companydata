@@ -39,7 +39,7 @@ export default function DbJobPage() {
   const [pageSize, setPageSize] = useState(50);
   const [selected, setSelected] = useState<React.Key[]>([]);
   const [exporting, setExporting] = useState(false);
-  const DEFAULT_FILTERS = { search: '', jobType: CAMPUS_JOB_TYPES.join(','), season: '', remote: '', status: '', review: '', overseas: false, missingJd: false, companyId: '', companyName: '', source: '', flag: '', ids: '', publishFrom: '', publishTo: '', comp: '', sort: '', link: '' };
+  const DEFAULT_FILTERS = { search: '', jobType: CAMPUS_JOB_TYPES.join(','), season: '', remote: '', status: '', review: '', overseas: false, missingJd: false, companyId: '', companyName: '', source: '', flag: '', ids: '', publishFrom: '', publishTo: '', comp: '', sort: '', link: '', qianli: false };
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [resetKey, setResetKey] = useState(0);   // 重置时让搜索框（非受控）一起清空
   const [sources, setSources] = useState<Record<string, number>>({});
@@ -58,7 +58,7 @@ export default function DbJobPage() {
       companyId: u.get('companyId') || '', companyName: u.get('companyName') || '', ids: u.get('ids') || '', search: u.get('search') || '',
       jobType: jt === 'all' ? '' : (jt ?? f.jobType),
       season: u.get('season') || '', remote: u.get('remote') || '', status: u.get('status') || '', review: u.get('review') || '',
-      overseas: u.get('overseas') === '1', missingJd: u.get('missingJd') === '1',
+      overseas: u.get('overseas') === '1', missingJd: u.get('missingJd') === '1', qianli: u.get('qianli') === '1',
       source: u.get('source') || '', flag: u.get('flag') || '', publishFrom: u.get('publishFrom') || '', publishTo: u.get('publishTo') || '',
       comp: u.get('comp') || '', sort: u.get('sort') || '', link: u.get('link') || '',
     }));
@@ -77,7 +77,7 @@ export default function DbJobPage() {
     put('season', filters.season); put('remote', filters.remote); put('status', filters.status); put('review', filters.review);
     put('overseas', filters.overseas); put('missingJd', filters.missingJd); put('companyId', filters.companyId); put('companyName', filters.companyName); put('ids', filters.ids);
     put('source', filters.source); put('flag', filters.flag); put('publishFrom', filters.publishFrom); put('publishTo', filters.publishTo);
-    put('comp', filters.comp); put('sort', filters.sort); put('link', filters.link);
+    put('comp', filters.comp); put('sort', filters.sort); put('link', filters.link); put('qianli', filters.qianli);
     if (page > 1) q.set('page', String(page));
     if (pageSize !== 50) q.set('pageSize', String(pageSize));
     const s = q.toString();
@@ -90,7 +90,7 @@ export default function DbJobPage() {
   const query = useCallback((extra: Record<string, string> = {}) => new URLSearchParams({
     search: filters.search, jobType: filters.jobType, season: filters.season, remote: filters.remote,
     status: filters.status, review: filters.review, overseas: filters.overseas ? '1' : '', missingJd: filters.missingJd ? '1' : '', companyId: filters.companyId, ids: filters.ids,
-    source: filters.source, flag: filters.flag, publishFrom: filters.publishFrom, publishTo: filters.publishTo, comp: filters.comp, sort: filters.sort, link: filters.link, ...extra,
+    source: filters.source, flag: filters.flag, publishFrom: filters.publishFrom, publishTo: filters.publishTo, comp: filters.comp, sort: filters.sort, link: filters.link, qianli: filters.qianli ? '1' : '', ...extra,
   }), [filters]);
 
   const load = useCallback(async () => {
@@ -283,6 +283,7 @@ export default function DbJobPage() {
           <Select value={filters.link} style={{ width: 170 }} onChange={v => setFilter({ link: v })} popupMatchSelectWidth={false} options={[{ value: '', label: '全部链接' }, ...LINK_FILTERS]} />
           <Checkbox checked={filters.overseas} onChange={e => setFilter({ overseas: e.target.checked })}>只看面向留学生</Checkbox>
           <Checkbox checked={filters.missingJd} onChange={e => setFilter({ missingJd: e.target.checked })}>只看缺 JD</Checkbox>
+          <Checkbox checked={filters.qianli} onChange={e => setFilter({ qianli: e.target.checked, ...(e.target.checked ? { jobType: '' } : {}) })}>只看潜历实战任务</Checkbox>
           <Button onClick={() => { setFilters(DEFAULT_FILTERS); setPage(1); setSelected([]); setResetKey(k => k + 1); }}>重置筛选</Button>
           <Tooltip title={selected.length ? `打开选中 ${selected.length} 条岗位的详情页重新提取，只填空字段` : '打开当前筛选下所有「缺 JD 且有详情链接」的岗位详情页重新提取，只填空字段'}>
             <Button icon={<ThunderboltOutlined />} loading={!!enrich} onClick={runEnrich}>AI 补全 JD{selected.length ? `（${selected.length}）` : ''}</Button>

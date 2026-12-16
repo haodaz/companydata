@@ -5,8 +5,8 @@
  * 任务字段按潜历 CRMQianliWorkTask：flora_external_id、company_flora_external_id、company_name、role、jd_kind、jd_city、
  * jd_salary_min / max / unit、jd_responsibilities、jd_experience_req、status（published / archived）。接口详情里的 jd 嵌套写法也认。
  */
-import { NextResponse } from 'next/server';
-import { ingestTasks, pullFeed } from '@/lib/qianli-tasks';
+import { NextResponse, after } from 'next/server';
+import { ingestTasks, pullFeed, enrichCreatedJobs } from '@/lib/qianli-tasks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const arr = Array.isArray(body) ? body : body?.data || body?.tasks || [];
   if (!arr.length) return NextResponse.json({ ok: false, error: 'no tasks' }, { status: 400 });
+  after(() => enrichCreatedJobs());   // 新建的岗位返回后再 AI 补全
   try { return NextResponse.json({ ok: true, ...(await ingestTasks(arr.slice(0, 1000), 'push')) }); }
   catch (e: any) { return NextResponse.json({ ok: false, error: e.message }, { status: 500 }); }
 }
@@ -28,6 +29,7 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || bearer(req) !== secret) return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
   if (!process.env.QIANLI_TASK_FEED_URL) return NextResponse.json({ ok: true, skipped: 'QIANLI_TASK_FEED_URL 未配置' });
+  after(() => enrichCreatedJobs());
   try { return NextResponse.json({ ok: true, ...(await pullFeed()) }); }
   catch (e: any) { return NextResponse.json({ ok: false, error: e.message }, { status: 500 }); }
 }
