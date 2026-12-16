@@ -122,7 +122,7 @@ Return ONLY a JSON object:
   "summary": "..."
 }
 Field notes:
-- profile: values in Chinese unless proper noun / URL / code; null when the pages do not say. "one_sentence" ≤ 30 字; "introduction" 3–5 sentences; "company_scale" headcount text with year; "stock_code" as "EXCHANGE: TICKER"; "continent" one of asia|europe|america|south_america|africa|oceania; "campus_url" / "careers_url" only if linked on the pages.
+- profile: values in Chinese unless proper noun / URL / code; null when the pages do not say. "one_sentence" ≤ 30 字; "introduction" 2–5 sentences that restate the company's own About / homepage description in its official wording (官方口径) — no fact, number, ranking or praise the pages do not state, no expansion; "growth_signals" only concrete facts the pages state (new plants, new markets, hiring drives, revenue growth) with no inline [source] tags, else null; "company_scale" headcount text with year; "stock_code" as "EXCHANGE: TICKER"; "continent" one of asia|europe|america|south_america|africa|oceania; "campus_url" / "careers_url" only if linked on the pages.
 - executives: only named people with a leadership role (董事长 / CEO / 总裁 / 创始人 / CFO / CTO / 副总裁 / 董事 / 监事 / 合伙人). "education" one of ${Object.keys(EDUCATION_LABELS).join('|')} or null; "gender" male|female|null; "is_founder" boolean; "start_date" YYYY-MM-DD or YYYY-MM or null; "description" 1–3 sentences in Chinese; "source_url" the page url.
 - news: dated items from the news / press pages, newest first, at most 20, each "description" 1–2 sentences in Chinese; "kind" one of ${Object.keys(NEWS_KIND_LABELS).join('|')}; "publish_date" YYYY-MM-DD; "publish_source" e.g. "官网新闻中心"; "source_url" the article url if present else the page url.
 - products: nameable products / product lines / brands / own apps / services the pages present (核心产品), at most 12, flagship first. "name" as the company writes it; "category" 中文品类 (e.g. 数码钢琴 / 电子鼓 / SaaS 平台 / 咨询服务); "tech_keywords" 2–5 中文 or English technology tags you infer (e.g. 音频 DSP, 嵌入式, 计算机视觉, LLM, 云原生); "kind" one of ${Object.keys(PRODUCT_KIND_LABELS).join('|')}; "status" active|discontinued|unknown; "is_flagship" true for the headline / best-known ones; "description" one sentence 中文 (谁用、解决什么); "source_url" the page url.
@@ -161,7 +161,7 @@ Field definitions:
 - stock_code "EXCHANGE: TICKER"; info_founding_year integer; company_scale headcount text with year; company_employees integer (参保人数 / employees) ; operating_revenue & profit latest fiscal year text with currency; registered_capital / paid_in_capital text with currency; unified_social_credit_code 18-char code (mainland China entities only).
 - continent asia|europe|america|south_america|africa|oceania; country (中文); province (中文, mainland China only); city; county_area (区 / 县); address (HQ postal address); registration_address.
 - legal_representative / chairman / ceo_general_manager / cto names; info_email / info_phone (official contact; if the source masks digits/letters with * — e.g. 021-5080****, i***@x.com — leave it null, never copy a masked value); year_report_address (URL of latest annual report or IR page).
-- business_range (经营范围, from business registration); one_sentence (≤ 30 字); introduction (3–5 sentences 中文); company_specialties (核心业务领域); product_area (主要产品 / 服务).
+- business_range (经营范围, from business registration); one_sentence (≤ 30 字); introduction (2–5 sentences 中文, restating the official site's About / homepage description in its own wording; only if there is no official site, use 百度百科 / 维基百科 / the BOSS直聘 company page; state only what the source says — no expansion, speculation, rankings or praise it does not contain; put that page in sources.introduction); company_specialties (核心业务领域); product_area (主要产品 / 服务).
 - fortune_global_rank integer + ranking_year; type_label: array from ${Object.keys(TYPE_LABEL_LABELS).join('|')}.`,
 
   financing: () => `
@@ -170,7 +170,8 @@ Return "financings": array of rounds, oldest first, each { "finance_round", "fin
 - finance_round: one of ${Object.keys(FINANCE_ROUND_LABELS).join('|')}; if the round does not fit (战略投资 / IPO / 定增 / 并购), put the original wording here as-is.
 - finance_amount: text with currency as reported (e.g. "数亿元人民币", "US$120M"); finance_enterprise: investors joined by " / "; publish_date YYYY-MM-DD (or YYYY-MM); source_url: where you found it.
 Also "fields": { "stock_code": "EXCHANGE: TICKER" or null }.
-If the company is a long-established listed company or state-owned enterprise with no venture rounds, return an empty array and say so in the summary.`,
+Only rounds raised by THIS company itself (not its parent, subsidiaries, investees or a same-name company); every round must have a source_url that explicitly reports it. Never infer a 天使 / 种子 round from the founding story; skip rounds you cannot source.
+$1`,
 
   news: () => `
 Find this company's IMPORTANT NEWS in the last 12 months and its public-sentiment / risk picture.
@@ -178,7 +179,7 @@ Return:
 - "news": up to 15 items, newest first, each { "description" (1–2 sentences 中文), "publish_date" YYYY-MM-DD, "publish_source" (媒体 / 官网名称), "source_url", "kind" one of ${Object.keys(NEWS_KIND_LABELS).join('|')} }. Cover product launches, financing / M&A, partnerships, executive changes, expansion / layoffs, awards, campus-recruiting news, and negative events (kind = risk).
 - "fields": {
     "public_sentiment": 舆情与风险摘要 in Chinese, 3–6 sentences: negative news, layoffs, regulatory penalties, lawsuits, business abnormalities in the last 12 months, each with the source name in brackets; say 「未检索到明显负面舆情」 if nothing notable.
-    "growth_signals": 增长信号 in Chinese, 2–4 sentences: hiring expansion, new business lines, revenue growth, new markets.
+    "growth_signals": 增长信号 in Chinese, 1–4 sentences: hiring expansion, new business lines, revenue growth, new markets — ONLY dated facts you can verify on a page you actually opened, with that URL in sources.growth_signals; no inline [媒体名] tags; null if nothing verifiable (never write text like 「未检索到…」).
   }`,
 
   team: () => `
@@ -201,7 +202,7 @@ Return "fields": {
   "tech_advantage": 技术优势 2–4 sentences (R&D spend, patents, core tech, platforms) or null.
   "research_area": 研究方向 (研发 / 研究院重点方向) or null.
   "company_case": 公司案例 2–4 sentences: representative products, projects or clients.
-  "growth_signals": 增长信号 2–4 sentences (recent growth, new markets, policy tailwinds e.g. 十五五规划 related sectors).
+  "growth_signals": 增长信号 1–4 sentences (recent growth, new markets) — ONLY dated facts verifiable on a page you opened, URL in sources.growth_signals; no inline [媒体名] tags, no generic policy-tailwind talk; null if nothing verifiable.
   "type_label": array from ${Object.keys(TYPE_LABEL_LABELS).join('|')} (only labels you can support with a source).
 }`,
 

@@ -79,7 +79,22 @@ export function normalizeProfileValue(key: string, v: any): any {
   if (key === 'kind') return enumOf(v, KIND_LABELS);
   if (key === 'continent') return enumOf(v, CONTINENT_LABELS);
   if (key === 'unified_social_credit_code') { const s = str(v); return s && /^[0-9A-Z]{18}$/.test(s) ? s : null; }
+  if (key === 'growth_signals') return cleanGrowthSignals(v);
   return str(v);
+}
+
+/**
+ * 增长信号（陈彩瑛 12-15 #107）：不留正文里的伪引用标签（[腾讯网]、【新浪财经】这种只有媒体名、点不开的），来源统一记在 sources；
+ * 「未检索到 … 增长信号」这类没查到的说明不算值，清空。
+ */
+export const GROWTH_NOT_FOUND = /(未|没有|暂未|尚未)(检索|查|找|发现)到|暂无(公开|可靠|明确)|无法(确认|核实|查证)/;
+export function cleanGrowthSignals(v: any): string | null {
+  const s = str(v);
+  if (!s) return null;
+  const t = s.replace(/\s*(\[[^\]\n]{1,40}\]|【[^】\n]{1,40}】)/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  // 开头第一句就是「没查到」的才清空；前面有实打实的事实、后面补一句没查到更多的，保留
+  if (!t || GROWTH_NOT_FOUND.test(t.split(/[。；;]/)[0])) return null;
+  return t;
 }
 
 export function normalizeFinancing(x: any): Financing | null {
@@ -90,6 +105,8 @@ export function normalizeFinancing(x: any): Financing | null {
   const amount = str(x.finance_amount ?? x.amount);
   const investors = Array.isArray(x.finance_enterprise) ? x.finance_enterprise.map(str).filter(Boolean).join(' / ') : str(x.finance_enterprise ?? x.investors);
   if (!round && !raw && !amount && !investors) return null;
+  // 没有来源链接的融资不收（陈彩瑛 12-15 #107：查不到出处的轮次多是模型推出来的）
+  if (!url(x.source_url ?? x.source)) return null;
   return { finance_round: round, finance_round_str: raw, finance_amount: amount, finance_enterprise: investors, publish_date: d.date, publish_date_str: d.raw, source_url: url(x.source_url ?? x.source) };
 }
 
