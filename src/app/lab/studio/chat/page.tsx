@@ -30,7 +30,7 @@ export default function Page() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<{ id: string; title: string }[]>([]);
   const [items, setItems] = useState<(Item & { live?: boolean })[]>([]);
-  const [busy, setBusy] = useState(false); const [text, setText] = useState(''); const [model, setModelRaw] = useState('claude-opus-5-5');
+  const [busy, setBusy] = useState(false); const [text, setText] = useState(''); const [model, setModelRaw] = useState('claude-sonnet-5-5');
   // 百业对话自己记模型，默认 Claude；不跟数据工厂的全局选择（那边默认千问，千问不爱按规矩出选项卡）
   useEffect(() => { try { const m = localStorage.getItem('lab-chat-model'); if (m) setModelRaw(m); } catch {} }, []);
   const setModel = (m: string) => { setModelRaw(m); try { localStorage.setItem('lab-chat-model', m); } catch {} };

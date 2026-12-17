@@ -50,4 +50,4 @@ export const QUICK = [
 
 /** 对话默认模型：设置页存在本机，首页和新对话读它（取不到就用 Claude Opus 5.5） */
 export const MODEL_KEY = 'wws-model';
-export const savedModel = () => { try { return localStorage.getItem(MODEL_KEY) || 'claude-opus-5-5'; } catch { return 'claude-opus-5-5'; } };
+export const savedModel = () => { try { return localStorage.getItem(MODEL_KEY) || 'claude-sonnet-5-5'; } catch { return 'claude-sonnet-5-5'; } };

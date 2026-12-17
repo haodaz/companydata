@@ -27,7 +27,7 @@ const TONE: Record<string, string> = { published: 'ok', ready: 'warn', archived:
 
 export default function HomePage() {
   const router = useRouter();
-  const [text, setText] = useState(''); const [model, setModel] = useState('claude-opus-5-5');
+  const [text, setText] = useState(''); const [model, setModel] = useState('claude-sonnet-5-5');
   const [greet, setGreet] = useState('你好');
   useEffect(() => { setGreet(hello()); setModel(savedModel()); }, []);
   const go = (t: string) => { try { sessionStorage.setItem('wws-pending', JSON.stringify({ text: t, model })); } catch {} router.push('/work/ws/chat'); };

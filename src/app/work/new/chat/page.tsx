@@ -23,7 +23,7 @@ export default function WorkChatPage() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
-  const [model, setModel] = useState('claude-opus-5-5');
+  const [model, setModel] = useState('claude-sonnet-5-5');
   const [art, setArt] = useState<Art | null>(null);
   const [text, setText] = useState('');
   const abortRef = useRef<AbortController | null>(null);

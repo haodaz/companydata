@@ -25,7 +25,7 @@ export type Ev =
   | { t: 'ask'; id: string; question: string; options: string[]; spec?: any }
   | { t: 'error'; message: string };
 
-export const WS_MODEL = process.env.WS_MODEL || 'claude-opus-5-5';
+export const WS_MODEL = process.env.WS_MODEL || 'claude-sonnet-5-5';   // 对话默认 Sonnet，Opus 仍可在下拉里选（2026-12-17 用户：Opus 太贵）
 /** 一套「总控」= 系统提示 + 工具表 + 执行器 + 记账用的机构名。企业 / 科研工作台用默认的；百业学院教务（lib/college-agent.ts）传自己的 */
 /** run 的第三个参数 progress（11-15）：工具跑的过程中往前台推进度，runTurn 转成 tool_progress 事件 */
 export interface AgentKit { /** 写工具参数时也往前推进度（11-17 AI 工作台：写长文件那一步不至于干等） */ streamInput?: boolean; /** 单步输出上限（默认 8000；AI 工作台一次写整个脚本会超） */ maxTokens?: number; system: string; tools: Anthropic.Tool[]; run: (name: string, input: any, progress?: (p: { part: string; data: any }) => void) => Promise<{ result: any; ui?: ToolUi; label: string }>; org: string; task?: string }

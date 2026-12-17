@@ -16,8 +16,8 @@ export const MODEL_OPTIONS: { id: string; label: string; provider: string; model
   { id: 'qwen3.6-plus', label: '通义千问 3.6 Plus（阿里云搜索）', provider: 'Aliyun', modelName: 'qwen3.6-plus' },
   { id: 'qwen3.7-max', label: '通义千问 3.7 Max（阿里云搜索）', provider: 'Aliyun', modelName: 'qwen3.7-max' },
   // Anthropic Claude（教案 / 讲解这类长文本生成）
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', provider: 'Anthropic', modelName: 'claude-opus-5-5' },
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', provider: 'Anthropic', modelName: 'claude-sonnet-5-5' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', provider: 'Anthropic', modelName: 'claude-opus-5-5' },
   { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5（海外检索）', provider: 'Anthropic', modelName: 'claude-haiku-4-5-20251001', badge: '便宜' },
   // OpenAI GPT
   { id: 'gpt-6-astra', label: 'GPT-6 Astra', provider: 'OpenAI', modelName: 'gpt-6-astra', badge: '很贵🥹🥹' },
