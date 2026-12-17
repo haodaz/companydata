@@ -18,6 +18,7 @@ import { normCity } from '@/lib/job-fields';
 import { jobDedupeKey } from '@/lib/job-store';
 import { applyJobDefaults } from '@/lib/job-defaults';
 import { tagAndSave } from '@/lib/job-tagging';
+import { assignMissingJobIdsQuietly } from '@/lib/applysquare-id';
 
 export type QianliTask = {
   task_id: string; share_token?: string | null; title?: string | null; task_status?: string | null;
@@ -124,6 +125,7 @@ export async function createJobFromTask(t: QianliTask, companyId: number): Promi
   const { data, error } = await db.from('jobs').insert(job).select('id').single();
   if (error) throw error;
   createdJobIds.add(data.id);
+  await assignMissingJobIdsQuietly();   // 向平方发号接口领编号
   return data.id;
 }
 

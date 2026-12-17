@@ -15,6 +15,7 @@ import { resolveRegion } from '@/lib/region-codes';
 import { FROZEN_REVIEW_STATUSES } from '@/lib/review-status';
 import { toSources } from '@/lib/source-tags';
 import { tagAndSave } from '@/lib/job-tagging';
+import { assignMissingJobIdsQuietly } from '@/lib/applysquare-id';
 import { sanitizeJob, jobCompleteness, companyJobKind, splitLocations, normCity, jobSourceOf } from '@/lib/job-fields';
 
 const normUrl = (u: string) => u.trim().toLowerCase().replace(/[#?].*$/, '').replace(/\/+$/, '');
@@ -200,6 +201,8 @@ export async function upsertJobsFromLog(logId: number, structuredJson: any): Pro
     const { error } = await supabaseAdmin.from('jobs').upsert(bulk.slice(i, i + 200), { onConflict: 'dedupe_key' });
     if (error) throw error;
   }
+  // 新岗位向平方发号接口领 external_id / applysquare_id（姜贺 12-17 #113）
+  await assignMissingJobIdsQuietly();
 
   // 同一来源页之前提取到、这次不在名单里的在招岗位 → 已下线。
   // 本次一个岗位都没提取到时不做判定（更可能是抓取失败而不是全部下线）。

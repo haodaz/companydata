@@ -14,6 +14,7 @@ import { ensureCompanyFloraId } from '@/lib/company-flora-id';
 import { withCost } from '@/lib/token-logger';
 import type { WsOrg } from '@/lib/ws/org';
 import { normalizeCompanyRegion, regionName } from '@/lib/region-codes';
+import { assignMissingJobIdsQuietly } from '@/lib/applysquare-id';
 
 export const SOURCE = '企业工作台';
 /**
@@ -179,6 +180,7 @@ export async function addRole(org: WsOrg, email: string, input: { title: string;
     const { data: j, error } = await db.from('jobs').insert({ name: title, company_id: org.company_id, institute_or_company_name: c?.name || org.name, responsibilities: jd, source: SOURCE, human_review_status: 'review' }).select('id').single();
     if (error) throw new Error(`写回岗位库失败：${error.message}`);
     jobId = j.id; created = true;
+    await assignMissingJobIdsQuietly();   // 向平方发号接口领编号
     await db.from('ws_contributions').insert({ org_id: org.id, entity_type: 'job', entity_id: String(j.id), field: '*', new_value: JSON.stringify({ name: title, responsibilities: jd.slice(0, 2000) }), status: 'applied', created_by: email });
   }
   const occ: any = await findOccupation({ name: title }).catch(() => null);
