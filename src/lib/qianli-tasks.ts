@@ -14,7 +14,8 @@
  */
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { resolveCompanyId } from '@/lib/company-match';
-import { normCity } from '@/lib/job-fields';
+import { normCity, JOB_FIELDS, sanitizeJob } from '@/lib/job-fields';
+import { structureJobData } from '@/lib/agents/structurer-job';
 import { jobDedupeKey } from '@/lib/job-store';
 import { applyJobDefaults } from '@/lib/job-defaults';
 import { tagAndSave } from '@/lib/job-tagging';
@@ -104,7 +105,38 @@ export async function enrichCreatedJobs(ids?: number[]) {
   const cheap = process.env.CHEAP_MODEL || process.env.DEFAULT_MODEL || '';
   const strong = process.env.DEFAULT_MODEL || process.env.CHEAP_MODEL || '';
   if (!cheap) return 0;
+  await structureTaskJobs(list, cheap);
   return tagAndSave(list, cheap, { strongModel: strong }).catch(e => { console.error('[qianli-tasks] 岗位补全失败', e?.message || e); return 0; });
+}
+
+/**
+ * 任务建的岗位只有名称 / 城市 / 薪资 / 职责 / 任职要求原文，经验年限、学历、专业等字段是空的（周赞灵 12-21）。
+ * 把这些原文拼成一段 JD，按岗位库同一套字段提取一遍，只填空的、不碰人工锁定的。
+ */
+export async function structureTaskJobs(ids: number[], model: string) {
+  const empty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
+  const { data: jobs } = await db.from('jobs').select('*').in('id', ids);
+  for (const job of jobs || []) {
+    try {
+      const salary = job.internship_salary_min || job.internship_salary_max ? `${job.internship_salary_min ?? ''}-${job.internship_salary_max ?? ''} ${job.salary_unit || ''}` : '';
+      const md = [`### Source: [潜历实战任务 ${job.qianli_task_ids || ''}]`, '', `岗位名称：${job.name}`, `企业：${job.institute_or_company_name || ''}`,
+        job.location ? `工作地点：${job.location}` : '', job.job_type ? `岗位类型：${job.job_type}` : '', salary ? `薪资：${salary}` : '',
+        job.application_end_date_str ? `截止时间：${job.application_end_date_str}` : '',
+        job.responsibilities ? `\n岗位职责：\n${job.responsibilities}` : '', job.overview ? `\n任职要求：\n${job.overview}` : ''].filter(Boolean).join('\n');
+      const r = await structureJobData(md, job.institute_or_company_name || '', `目标岗位：${job.name}（只有这一个岗位）`, model, undefined, 'all');
+      const picked = r?.jobs?.[0];
+      if (!picked) continue;
+      const clean = sanitizeJob(picked);
+      const locked = new Set<string>(job.human_locked_fields || []);
+      const sources: Record<string, string> = { ...(job.ai_sources || {}) };
+      const patch: Record<string, any> = {};
+      for (const f of JOB_FIELDS) {
+        if (f.key === 'name' || locked.has(f.key) || empty(clean[f.key]) || !empty(job[f.key])) continue;
+        patch[f.key] = clean[f.key]; sources[f.key] = `潜历实战任务 ${job.qianli_task_ids || ''}`.trim();
+      }
+      if (Object.keys(patch).length) await db.from('jobs').update({ ...patch, ai_sources: sources }).eq('id', job.id);
+    } catch (e: any) { console.error('[qianli-tasks] 岗位字段提取失败', job.id, e?.message || e); }
+  }
 }
 
 /** 认不上时新建岗位（待审核），只填任务带来的信息 */
