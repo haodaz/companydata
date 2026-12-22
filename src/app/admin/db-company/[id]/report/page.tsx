@@ -78,6 +78,9 @@ export default function CompanyReportPage() {
       try {
         const [a, b] = await Promise.all([fetch(`/api/db/companies/${id}`).then(r => r.json()), fetch(`/api/db/companies/${id}/deep-research`).then(r => r.json())]);
         if (!a.success) throw new Error(a.error);
+        // 报告只放没被人工否掉的：子实体审核「不通过 / 失效隐藏」的不进报告（周赞灵 12-22）
+        const ok = (x: any) => !['rejected', 'hidden'].includes(x?.human_review_status);
+        for (const k of ['products', 'financings', 'news', 'executives', 'jobs']) if (Array.isArray(a[k])) a[k] = a[k].filter(ok);
         setD(a); setDeep(b);
       } catch (e: any) { message.error(`加载失败：${e.message}`); }
       finally { setLoading(false); }
