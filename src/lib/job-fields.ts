@@ -291,7 +291,8 @@ export function sanitizeJob(raw: Record<string, any>): Record<string, any> {
         out[f.key] = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) && +v.trim().slice(0, 4) < 2100 ? v.trim() : null;
         break;
       case 'url':
-        out[f.key] = typeof v === 'string' && /^https?:\/\//i.test(v.trim()) ? v.trim() : null;
+        // example.com / .test 这类示例域名是模型编的，一律不要（周赞灵 12-22）
+        out[f.key] = typeof v === 'string' && /^https?:\/\//i.test(v.trim()) && !/^https?:\/\/([^/]*\.)?(example\.(com|org|net)|[^/]*\.(test|example|invalid))(\/|:|$)/i.test(v.trim()) ? v.trim() : null;
         break;
       default:
         out[f.key] = typeof v === 'string' && v.trim() ? v.trim() : (typeof v === 'number' ? String(v) : null);

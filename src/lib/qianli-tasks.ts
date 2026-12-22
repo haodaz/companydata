@@ -119,7 +119,7 @@ export async function structureTaskJobs(ids: number[], model: string) {
   for (const job of jobs || []) {
     try {
       const salary = job.internship_salary_min || job.internship_salary_max ? `${job.internship_salary_min ?? ''}-${job.internship_salary_max ?? ''} ${job.salary_unit || ''}` : '';
-      const md = [`### Source: [潜历实战任务 ${job.qianli_task_ids || ''}]`, '', `岗位名称：${job.name}`, `企业：${job.institute_or_company_name || ''}`,
+      const md = [`### Source: 潜历实战任务（没有网页链接）`, '', `岗位名称：${job.name}`, `企业：${job.institute_or_company_name || ''}`,
         job.location ? `工作地点：${job.location}` : '', job.job_type ? `岗位类型：${job.job_type}` : '', salary ? `薪资：${salary}` : '',
         job.application_end_date_str ? `截止时间：${job.application_end_date_str}` : '',
         job.responsibilities ? `\n岗位职责：\n${job.responsibilities}` : '', job.overview ? `\n任职要求：\n${job.overview}` : ''].filter(Boolean).join('\n');
@@ -131,7 +131,8 @@ export async function structureTaskJobs(ids: number[], model: string) {
       const sources: Record<string, string> = { ...(job.ai_sources || {}) };
       const patch: Record<string, any> = {};
       for (const f of JOB_FIELDS) {
-        if (f.key === 'name' || locked.has(f.key) || empty(clean[f.key]) || !empty(job[f.key])) continue;
+        // 任务本身没有链接 / 联系方式 / 来源，这一组不从原文提取（模型会编 example.com 链接，周赞灵 12-22）
+        if (f.key === 'name' || f.group === 'link' || f.kind === 'url' || locked.has(f.key) || empty(clean[f.key]) || !empty(job[f.key])) continue;
         patch[f.key] = clean[f.key]; sources[f.key] = `潜历实战任务 ${job.qianli_task_ids || ''}`.trim();
       }
       if (Object.keys(patch).length) await db.from('jobs').update({ ...patch, ai_sources: sources }).eq('id', job.id);
