@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { upsertJobsFromLog } from '@/lib/job-store';
+import { upsertJobsFromLog, tagLogJobs } from '@/lib/job-store';
 import { orIlike, pageParams } from '@/lib/pg-filter';
 
 export const runtime = 'nodejs';
@@ -63,8 +63,10 @@ export async function PATCH(request: Request) {
     let storeError: string | null = null;
     if (updates.structurer_status === 'success' && updates.structured_json) {
       try {
-        jobsSaved = await upsertJobsFromLog(id, updates.structured_json);
+        // 打标签放到返回之后在后台跑（3 批并发），网页不用等它就能接着处理下一个网址
+        jobsSaved = await upsertJobsFromLog(id, updates.structured_json, { deferTagging: true });
         await supabaseAdmin.from('job_crawl_logs').update({ pushed_to_db: jobsSaved > 0, jobs_saved: jobsSaved }).eq('id', id);
+        if (jobsSaved) after(() => tagLogJobs(id, updates.model_id, 3).then(() => undefined));
       } catch (e: any) {
         storeError = e.message;
         console.error('[JournalJob] upsert jobs error:', e);

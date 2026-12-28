@@ -165,16 +165,19 @@ export async function fillMissingLabels(jobs: (TagInput & { missing: (keyof JobL
  * 给指定岗位打标签并写库（专业 / 职业 + 四个标签），每个岗位只写一次。入库后顺手调，或批量脚本用。
  * 人工锁定的字段不动。
  */
-export async function tagAndSave(ids: number[], model: string, opts: { batch?: number; labels?: boolean; tags?: boolean; qianli?: boolean; strongModel?: string } = {}) {
+export async function tagAndSave(ids: number[], model: string, opts: { batch?: number; labels?: boolean; tags?: boolean; qianli?: boolean; strongModel?: string; par?: number } = {}) {
   if (!ids.length) return 0;
   // strongModel：挑职业、打潜历职能 / 特色标签用它（要从长清单里挑准 / 守原文证据，不先试便宜模型）；
   // 潜历标签要给了 strongModel 才打（数据部门 10-20 #15 #17）
-  const { batch = 20, labels = true, tags = true, qianli = true, strongModel } = opts;
+  const { batch = 20, labels = true, tags = true, qianli = true, strongModel, par = 1 } = opts;
   const { data } = await supabaseAdmin.from('jobs').select('id, name, job_function, summary_cn, responsibilities, overview, institute_or_company_name, company_id, human_locked_fields').in('id', ids);
   const rows = (data || []).map((j: any) => ({ ...j, company: j.institute_or_company_name }));
   let n = 0;
-  for (let i = 0; i < rows.length; i += batch) {
-    const chunk = rows.slice(i, i + batch);
+  // par：几批同时打（网页入库后在后台打，一页几十个岗位串行要几十分钟）；脚本默认 1，自己控并发
+  const chunks: (typeof rows)[] = [];
+  for (let i = 0; i < rows.length; i += batch) chunks.push(rows.slice(i, i + batch));
+  let next = 0;
+  const tagChunk = async (chunk: typeof rows) => {
     const t = tags ? await tagJobs(chunk, model, { strongModel }).catch(() => new Map<number, JobTags>()) : new Map<number, JobTags>();
     // 四个标签每次 5 个岗位（每个岗位要求 / 职责最多 8000 字）
     const l = new Map<number, JobLabels>();
@@ -201,6 +204,8 @@ export async function tagAndSave(ids: number[], model: string, opts: { batch?: n
       const { error } = await supabaseAdmin.from('jobs').update(patch).eq('id', j.id);
       if (!error) n++;
     }
-  }
+  };
+  const worker = async () => { while (next < chunks.length) await tagChunk(chunks[next++]); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(par, chunks.length)) }, worker));
   return n;
 }

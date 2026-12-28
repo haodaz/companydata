@@ -7,7 +7,8 @@
  */
 import { supabaseAdmin } from '@/lib/supabase';
 import { structureJobData } from '@/lib/agents/structurer-job';
-import { upsertJobsFromLog, mergedInto } from '@/lib/job-store';
+import { upsertJobsFromLog, mergedInto, tagLogJobs } from '@/lib/job-store';
+import { after } from 'next/server';
 import { verifyToken, signToken, type SessionPayload } from '@/lib/jwt';
 
 export const BASKET_MODEL = () => process.env.BASKET_MODEL || process.env.CHEAP_MODEL || 'qwen-plus';
@@ -77,8 +78,10 @@ export async function ingestBasketPage(user: SessionPayload, p: BasketPage) {
   // partial_page：篮子送来的只是一页，入库时不拿它判断别的岗位「已下线」
   const structured = { ...r, partial_page: true, pipeline_log: [{ key: 'basket', title: `数据外采篮 · ${user.email}`, status: 'success', color: 'green' }] };
   await supabaseAdmin.from('job_crawl_logs').update({ structurer_status: 'success', structured_json: structured }).eq('id', log.id);
-  const saved = r.jobs.length ? await upsertJobsFromLog(log.id, structured) : 0;
+  // 打标签放到返回之后在后台跑，插件不用干等
+  const saved = r.jobs.length ? await upsertJobsFromLog(log.id, structured, { deferTagging: true }) : 0;
   await supabaseAdmin.from('job_crawl_logs').update({ pushed_to_db: saved > 0, jobs_saved: saved }).eq('id', log.id);
+  if (saved) after(() => tagLogJobs(log.id, model, 3).then(() => undefined));
 
   // 采集标记：详情页（只有一个岗位、带职责要求）标「详情已补」，列表页标「仅列表信息」
   const isDetail = p.kind === 'detail' || (p.kind !== 'list' && r.jobs.length === 1 && text.length > 400);

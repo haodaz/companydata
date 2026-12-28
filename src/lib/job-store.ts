@@ -62,7 +62,11 @@ const TAGGED_FIELDS = ['fos_ids', 'related_career_ids', 'exp_labels', 'skill_lab
 export const CROSS_COMPANY_SEARCH = /\/\/([^/]*\.)?(nowcoder\.com|liepin\.com|zhipin\.com|shixiseng\.com|lagou\.com|zhaopin\.com|51job\.com|yingjiesheng\.com|gaoxiaojob\.com|iguopin\.com|edu\.cn)\/[^#]*[?&](keyword|key|kw|query|q|searchkey)=|\/\/(www|campus)\.zhiye\.com\/[^#]*[?&]keyword=/i;
 export const isCrossCompanySearch = (u?: string | null) => !!u && CROSS_COMPANY_SEARCH.test(u);
 
-export async function upsertJobsFromLog(logId: number, structuredJson: any): Promise<number> {
+/**
+ * opts.deferTagging：打标签（专业 / 职业 / 四个标签 / 潜历标签）不在这里等，由调用方用 after() 另跑 tagLogJobs。
+ * 网页上的校招岗位提取是浏览器一条条串着跑的：80 个岗位串行打标签要几十分钟，请求一直不返回，后面的网址就全卡在「待处理」（陈彩瑛 12-28）。
+ */
+export async function upsertJobsFromLog(logId: number, structuredJson: any, opts: { deferTagging?: boolean } = {}): Promise<number> {
   const { data: log, error: logErr } = await supabaseAdmin
     .from('job_crawl_logs')
     .select('id, company_id, company, target_url, model_id, raw_markdown')
@@ -240,14 +244,19 @@ export async function upsertJobsFromLog(logId: number, structuredJson: any): Pro
     console.log(`[job-store] 日志 #${logId}：${ungrounded.size} 个岗位的职责 / 要求和原文对不上，没写入、标了详情待补`);
   }
 
-  // 关联专业 / 职业（数据部门 10-17）：这一页新进来、还没标过的岗位，用这次提炼选的模型打上
-  if (list.length) {
-    const { data: untagged } = await supabaseAdmin.from('jobs').select('id').eq('source_log_id', logId).not('if_delete', 'is', true).or('fos_ids.is.null,fos_ids.eq.{}');   // 10-22 起是数组
-    const ids = (untagged || []).map(r => r.id);
-    // 专业、四个标签走便宜模型；职业和潜历标签用这次提取在选单里选的模型（要挑准 / 守原文证据）
-    if (ids.length && (process.env.CHEAP_MODEL || log.model_id || process.env.DEFAULT_MODEL)) await tagAndSave(ids, process.env.CHEAP_MODEL || log.model_id || process.env.DEFAULT_MODEL || '', { strongModel: log.model_id || process.env.DEFAULT_MODEL || process.env.CHEAP_MODEL }).catch(e => console.error('[job-store] 打标签失败', e?.message || e));
-  }
+  if (list.length && !opts.deferTagging) await tagLogJobs(logId, log.model_id);
   return list.length;
+}
+
+/** 关联专业 / 职业（数据部门 10-17）：这一页新进来、还没标过的岗位，用这次提炼选的模型打上 */
+export async function tagLogJobs(logId: number, modelId?: string | null, par = 1) {
+  const { data: untagged } = await supabaseAdmin.from('jobs').select('id').eq('source_log_id', logId).not('if_delete', 'is', true).or('fos_ids.is.null,fos_ids.eq.{}');   // 10-22 起是数组
+  const ids = (untagged || []).map(r => r.id);
+  // 专业、四个标签走便宜模型；职业和潜历标签用这次提取在选单里选的模型（要挑准 / 守原文证据）
+  const cheap = process.env.CHEAP_MODEL || modelId || process.env.DEFAULT_MODEL || '';
+  if (!ids.length || !cheap) return 0;
+  return tagAndSave(ids, cheap, { strongModel: modelId || process.env.DEFAULT_MODEL || process.env.CHEAP_MODEL, par })
+    .catch(e => { console.error('[job-store] 打标签失败', e?.message || e); return 0; });
 }
 
 /** 实测出岗位的网址记进信息源库：有就改成职位列表 + 核实通过，没有就新建一条。数据部门给的「招聘官网」不动 */

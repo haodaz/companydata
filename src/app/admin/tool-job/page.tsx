@@ -41,8 +41,10 @@ interface PipelineEvent {
   color?: string;
 }
 
+// 每一步都设超时：服务端卡住（以前入库时同步打标签，一等几十分钟）时这一条记失败、接着跑下一条，不让整个任务停在「运行中」（陈彩瑛 12-28）
+const STEP_TIMEOUT = 330_000;
 const patchLog = (body: Record<string, any>) => fetch('/api/admin/journal-job', {
-  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(STEP_TIMEOUT),
 }).then(r => r.json()).catch(() => ({}));
 
 const patchTask = (body: Record<string, any>) => fetch('/api/admin/job-tasks', {
@@ -162,7 +164,7 @@ export default function ToolJobPage() {
       addEvent({ key: 'fetch-1', title: '步骤 1: 正在抓取页面，并让大模型挑选岗位 / 项目子页面...', status: 'loading', color: 'blue' });
       const initRes = await fetch('/api/agents/fetcher/init', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: log.target_url, model: modelId, batchId, hint: log.hint, scope }),
+        body: JSON.stringify({ url: log.target_url, model: modelId, batchId, hint: log.hint, scope }), signal: AbortSignal.timeout(STEP_TIMEOUT),
       });
       const initData = await initRes.json();
       if (!initData.success) {
@@ -192,7 +194,7 @@ export default function ToolJobPage() {
 
           const batchRes = await fetch('/api/agents/fetcher/batch', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ urls: batchUrls, model: modelId, batchId }),
+            body: JSON.stringify({ urls: batchUrls, model: modelId, batchId }), signal: AbortSignal.timeout(STEP_TIMEOUT),
           });
           const batchData = await batchRes.json();
           if (batchData.success) {
@@ -212,7 +214,7 @@ export default function ToolJobPage() {
       addEvent({ key: 'struct-1', title: '步骤 3: 大模型正在提取校招项目与岗位...', status: 'loading', color: 'blue' });
       const structRes = await fetch('/api/agents/structurer-job', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markdown: finalMarkdown, company: log.company, hint: log.hint, model: modelId, batchId, scope }),
+        body: JSON.stringify({ markdown: finalMarkdown, company: log.company, hint: log.hint, model: modelId, batchId, scope }), signal: AbortSignal.timeout(STEP_TIMEOUT),
       });
       const structData = await structRes.json();
       if (!structData.result) {
