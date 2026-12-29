@@ -144,7 +144,7 @@ async function callDashScope(base: string, key: string, model: string, prompt: s
       if (!res.ok) {
         const t = await res.text().catch(() => '');
         const err: any = new Error(`DashScope ${res.status}: ${t.slice(0, 300)}`);
-        err.status = res.status; err.freeTierOut = res.status === 403 && /FreeTierOnly|AllocationQuota/i.test(t);
+        err.status = res.status; err.freeTierOut = res.status === 403 && /FreeTierOnly|AllocationQuota|free quota has been exhausted/i.test(t);
         if (res.status === 429 || res.status >= 500) { lastErr = err; continue; }
         throw err;
       }
@@ -199,7 +199,7 @@ async function callCompat(base: string, key: string, model: string, prompt: stri
     if (!res.ok) {
       const t = await res.text().catch(() => '');
       const err: any = new Error(`DashScope ${res.status}: ${t.slice(0, 300)}`);
-      err.status = res.status; err.freeTierOut = res.status === 403 && /FreeTierOnly|AllocationQuota/i.test(t);
+      err.status = res.status; err.freeTierOut = res.status === 403 && /FreeTierOnly|AllocationQuota|free quota has been exhausted/i.test(t);
       if (res.status === 429 || res.status >= 500) { lastErr = err; continue; }
       // 哪个模型不认缓存标记（400）：合成一段再发，活照样干
       if (res.status === 400 && Array.isArray(body.messages[0].content)) { body.messages = [{ role: 'user', content: `${prefix}\n\n${prompt}` }]; lastErr = err; continue; }

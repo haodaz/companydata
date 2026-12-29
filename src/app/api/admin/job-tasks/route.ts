@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const LOG_COLUMNS = 'id, task_id, target_url, company, company_id, hint, fetcher_status, structurer_status, jobs_saved, pushed_to_db, error_message, created_at, job_count:structured_json->jobs';
+const LOG_COLUMNS = 'id, task_id, target_url, company, company_id, hint, fetcher_status, structurer_status, jobs_saved, pushed_to_db, error_message, created_at, updated_at, job_count:structured_json->jobs';
 
 // ────── GET: 任务列表（含每个任务的 URL 与进度） ──────
 export async function GET() {

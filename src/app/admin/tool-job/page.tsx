@@ -53,7 +53,7 @@ const patchTask = (body: Record<string, any>) => fetch('/api/admin/job-tasks', {
 
 const urlStatusOf = (r: any) => r.structurer_status === 'success' ? 'success'
   : (r.fetcher_status === 'failed' || r.structurer_status === 'failed') ? 'failed'
-  : r.fetcher_status === 'running' ? 'running' : 'pending';
+  : (r.fetcher_status === 'running' || r.structurer_status === 'running') ? 'running' : 'pending';
 
 export default function ToolJobPage() {
   const { message } = App.useApp();
@@ -106,6 +106,21 @@ export default function ToolJobPage() {
   }, []);
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
+  // 服务器在跑的任务：每 8 秒刷新一次进度
+  const anyServerRunning = tasks.some(t => t.status === 'running');
+  useEffect(() => {
+    if (!anyServerRunning || isRunning) return;
+    const iv = setInterval(fetchTasks, 8000);
+    return () => clearInterval(iv);
+  }, [anyServerRunning, isRunning, fetchTasks]);
+  // 服务器那边的接力断了（16 分钟没有任何网址更新）：推一下，服务器会把超时的那步记失败、接着跑
+  useEffect(() => {
+    for (const t of tasks) {
+      if (t.status !== 'running') continue;
+      const last = Math.max(new Date(t.updated_at || 0).getTime(), ...(t.urls || []).map((u: any) => new Date(u.updated_at || 0).getTime()));
+      if (Date.now() - last > 16 * 60_000) fetch('/api/admin/job-tasks/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id, kick: true }) }).catch(() => {});
+    }
+  }, [tasks]);
 
   // ── Event helpers（用 ref 同步保存，落库时拿到的是完整日志而不是过期的 state）──
   const setEvents = (next: PipelineEvent[]) => { eventsRef.current = next; setPipelineEvents(next); };
@@ -250,8 +265,23 @@ export default function ToolJobPage() {
     }
   };
 
-  // ── Run task ──
+  // ── Run task：交给服务器跑，浏览器只看进度（关掉页面 / 刷新 / 网络抖都不影响，陈彩瑛 12-29）──
   const handleRunTask = async () => {
+    const task = tasks.find(t => t.id === activeTaskId);
+    if (!task) return;
+    const pendingUrls = (task.urls || []).filter((u: any) => urlStatusOf(u) !== 'success');
+    if (pendingUrls.length === 0) { message.warning('没有待处理的 URL'); return; }
+    try {
+      const res = await fetch('/api/admin/job-tasks/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: task.id, model: currentModel }) });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '启动失败');
+      message.success(json.already ? '这个任务已经在服务器上跑着了' : `已在服务器上开始跑 ${pendingUrls.length} 个网址，可以关掉页面，回来看进度`);
+    } catch (e: any) { message.error(e.message); }
+    await fetchTasks();
+  };
+
+  // 旧的浏览器端串行跑法（保留给单条调试用，任务按钮不再走它）
+  const handleRunTaskInBrowser = async () => {
     const task = tasks.find(t => t.id === activeTaskId);
     if (!task) return;
 
@@ -599,7 +629,7 @@ export default function ToolJobPage() {
           {canRun && <Button type="primary" icon={<RocketOutlined />} onClick={handleRunTask}>启动提取</Button>}
           {isRunning && !isPaused && <Button icon={<PauseCircleOutlined />} onClick={handlePause} style={{ color: '#fa8c16', borderColor: '#fa8c16' }}>暂停</Button>}
           {isRunning && isPaused && <Button type="primary" icon={<RocketOutlined />} onClick={handleResume} style={{ background: '#52c41a', borderColor: '#52c41a' }}>继续</Button>}
-          {taskBusy && <Button danger icon={<StopOutlined />} onClick={handleStop}>{isRunning ? '停止' : '重置运行状态'}</Button>}
+          {taskBusy && <Button danger icon={<StopOutlined />} onClick={handleStop}>停止</Button>}
           {activeTask.jobs_total > 0 && (() => {
             // 带上企业和「全部类型」：提取到的可能是社招（比如 hr.vivo.com/jobs），岗位库默认的校招口径会把它们藏起来
             const cos = Array.from(new Map((activeTask.urls || []).filter((i: any) => i.company_id).map((i: any) => [i.company_id, i.company])).entries());
