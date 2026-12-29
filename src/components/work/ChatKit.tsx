@@ -50,7 +50,7 @@ const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,
  * 语音输入（12-28 潜历 Yabi，交互照 call-4-me）：点一下开始说、再点一下停；麦克风只在两次点击之间开着。
  * 录音传 /api/work/transcribe 转成文字（不存），接在输入框里；1 秒后自动发出，期间可以点「取消」留在输入框里改。一段最多 3 分钟。
  */
-function useVoice(onText: (t: string) => void) {
+export function useVoice(onText: (t: string) => void) {
   const [mode, setMode] = useState<'' | 'listening' | 'wait'>('');
   const [level, setLevel] = useState(0);
   const [note, setNote] = useState('');
@@ -99,6 +99,37 @@ function useVoice(onText: (t: string) => void) {
   return { ok, mode, level, note, setNote, toggle: () => (mode === 'listening' ? stop() : mode === '' ? start() : undefined) };
 }
 
+/** 说完的话接进输入框、1 秒后自动发（可取消）；canAuto=false（文件还在传 / 正忙）时只放进输入框。几个输入框共用 */
+export function useVoiceSend({ text, setText, canAuto, sendText }: { text: string; setText: (t: string) => void; canAuto: boolean; sendText: (t: string) => void }) {
+  const [soon, setSoon] = useState(false); const soonRef = useRef<any>(0);
+  const voice = useVoice(said => {
+    const full = [text.trim(), said].filter(Boolean).join(' ');
+    setText(full);
+    if (!canAuto) return;
+    setSoon(true);
+    soonRef.current = setTimeout(() => { setSoon(false); sendText(full); }, 1100);
+  });
+  const cancelSoon = () => { clearTimeout(soonRef.current); setSoon(false); setTimeout(() => (document.querySelector('.wc-composer textarea') as HTMLTextAreaElement | null)?.focus(), 0); };
+  useEffect(() => () => clearTimeout(soonRef.current), []);
+  return { voice, soon, cancelSoon };
+}
+type VoiceSend = ReturnType<typeof useVoiceSend>;
+/** 输入框下的状态条：在听 / 转文字 / 马上发出（可取消）/ 出错提示 */
+export function VoiceStatus({ v }: { v: VoiceSend }) {
+  const { voice, soon, cancelSoon } = v;
+  return <>
+    {voice.mode && <div className="wc-rec"><span className="wc-rec-dot" />{voice.mode === 'listening' ? <>在听…说完再点一下麦克风<span className="wc-rec-lv"><i style={{ width: `${voice.level}%` }} /></span></> : '转成文字…'}</div>}
+    {soon && <div className="wc-soon"><span className="wc-soon-bar"><i /></span>马上发出<button onClick={cancelSoon}>取消，我改一下</button></div>}
+    {voice.note && !voice.mode && <div className="wc-rec note">{voice.note}<button onClick={() => voice.setNote('')}>×</button></div>}
+  </>;
+}
+/** 麦克风按钮（放在发送键前面） */
+export function MicButton({ v, busy }: { v: VoiceSend; busy?: boolean }) {
+  const { voice, soon } = v;
+  if (!voice.ok) return null;
+  return <button className={`wc-mic${voice.mode === 'listening' ? ' on' : ''}`} disabled={busy || voice.mode === 'wait' || soon} onClick={voice.toggle} title={voice.mode === 'listening' ? '说完了，停' : '说话输入（点一下开始，再点一下停）'} aria-label="语音输入"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>;
+}
+
 export function Composer({ text, setText, busy, send, stop, model, setModel, placeholder, autoFocus, commands }: { text: string; setText: (t: string) => void; busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; placeholder?: string; autoFocus?: boolean; commands?: Cmd[] }) {
   // 上传文件：以【文件】行附进消息；是素材还是参考资料由出题助理按语境判断（默认素材）
   // 2026-11-03：文件先显示成输入框上方的小卡片（不再把一长串【文件】行塞进输入框）；还在上传 / 看图时锁住发送——以前图没处理完就发出去，图就没带上（潜历反馈）
@@ -131,16 +162,7 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
   const canSend = !up && (!!text.trim() || ready.length > 0);
   const go = () => { if (!canSend) return; send([text.trim() || '（附上文件）', ...ready.map(f => f.line!)].join('\n')); setFiles([]); };
   // 说完：接在输入框里，1 秒后自动发；点「取消」就留在输入框里改。文件还在传时不自动发
-  const [soon, setSoon] = useState(false); const soonRef = useRef<any>(0);
-  const voice = useVoice(said => {
-    const full = [text.trim(), said].filter(Boolean).join(' ');
-    setText(full);
-    if (up || busy) return;
-    setSoon(true);
-    soonRef.current = setTimeout(() => { setSoon(false); send([full, ...ready.map(f => f.line!)].join('\n')); setFiles([]); }, 1100);
-  });
-  const cancelSoon = () => { clearTimeout(soonRef.current); setSoon(false); setTimeout(() => (document.querySelector('.wc-composer textarea') as HTMLTextAreaElement | null)?.focus(), 0); };
-  useEffect(() => () => clearTimeout(soonRef.current), []);
+  const vs = useVoiceSend({ text, setText, canAuto: !up && !busy, sendText: full => { send([full, ...ready.map(f => f.line!)].join('\n')); setFiles([]); } });
   return (
     <div className={`wc-composer${drag ? ' drag' : ''}`}
       onDragOver={e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); if (!drag) setDrag(true); } }}
@@ -159,14 +181,12 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
           }
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); }
         }} />
-      {voice.mode && <div className="wc-rec"><span className="wc-rec-dot" />{voice.mode === 'listening' ? <>在听…说完再点一下麦克风<span className="wc-rec-lv"><i style={{ width: `${voice.level}%` }} /></span></> : '转成文字…'}</div>}
-      {soon && <div className="wc-soon"><span className="wc-soon-bar"><i /></span>马上发出<button onClick={cancelSoon}>取消，我改一下</button></div>}
-      {voice.note && !voice.mode && <div className="wc-rec note">{voice.note}<button onClick={() => voice.setNote('')}>×</button></div>}
+      <VoiceStatus v={vs} />
       <div className="wc-bar">
         <select className="wc-model" value={model} onChange={e => setModel(e.target.value)}>{MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
         <span className="wc-clip-w"><button className="wc-clip" aria-label={`上传文件（${FMT}）`} disabled={busy} onClick={() => fileRef.current?.click()}>📎 文件</button><span className="wc-tip" role="tooltip">给候选人的素材，或让 AI 照着出的参考资料，传完说一句是哪种就行。<br />也可以拖进输入框、直接粘贴截图。<br />{FMT}<br />Word 请存成 .docx；.ai / .psd 等设计源文件能传，但 AI 读不了，最好再导一份 PDF 或 PNG。</span></span>
         <input ref={fileRef} type="file" multiple accept={ACCEPT} style={{ display: 'none' }} onChange={e => { attach(e.target.files); e.target.value = ''; }} />
-        {voice.ok && <button className={`wc-mic${voice.mode === 'listening' ? ' on' : ''}`} disabled={busy || voice.mode === 'wait' || soon} onClick={voice.toggle} title={voice.mode === 'listening' ? '说完了，停' : '说话输入（点一下开始，再点一下停）'} aria-label="语音输入"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>}
+        <MicButton v={vs} busy={busy} />
         {busy ? <button className="wc-send stop" onClick={stop}>停</button> : <button className="wc-send" disabled={!canSend} title={up ? '文件还在处理，好了再发' : ''} onClick={go}>↑</button>}
       </div>
     </div>
@@ -306,6 +326,16 @@ export const SPEC_CSS = `
 .wc-build-next { display: flex; align-items: center; gap: 8px; color: #6b6f86; }
 `;
 
+/** 语音输入 + 文件卡片黄色提示的样式（12-28）：CHAT_CSS 里带着；自带样式的输入框（国内 /work/new/chat）单独引 */
+export const COMPOSER_EXTRA_CSS = `.wc-file.warn { background: #fffbe6; border-color: #ffe58f; max-width: 100%; } .wc-file.warn em { color: #8a5a00; white-space: normal; }
+.wc-mic { margin-left: auto; margin-right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e0e0ee; background: #fff; color: #555; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; } .wc-mic + .wc-send { margin-left: 0; } .wc-mic:disabled { opacity: .45; cursor: default; } .wc-mic.on { background: #e5484d; border-color: #e5484d; color: #fff; animation: wcPulse 1.4s ease-in-out infinite; }
+@keyframes wcPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,72,77,.35); } 50% { box-shadow: 0 0 0 6px rgba(229,72,77,0); } }
+.wc-rec { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #8a5a00; padding: 4px 12px 0; } .wc-rec.note { color: #888; } .wc-rec button { border: 0; background: transparent; color: #999; cursor: pointer; }
+.wc-rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; flex: none; }
+.wc-rec-lv { width: 90px; height: 4px; border-radius: 2px; background: #f0e6d6; overflow: hidden; display: inline-block; } .wc-rec-lv i { display: block; height: 100%; background: #e5484d; transition: width .08s; }
+.wc-soon { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #555; padding: 4px 12px 0; } .wc-soon button { border: 1px solid #e0e0ee; background: #fff; border-radius: 6px; font: inherit; font-size: 12px; padding: 1px 8px; cursor: pointer; color: #555; }
+.wc-soon-bar { width: 60px; height: 4px; border-radius: 2px; background: #eee; overflow: hidden; } .wc-soon-bar i { display: block; height: 100%; background: #6055f5; animation: wcSoon 1.1s linear forwards; } @keyframes wcSoon { from { width: 0; } to { width: 100%; } }
+`;
 export const CHAT_CSS = `${SPEC_CSS}
 .wc-hits { display: grid; gap: 6px; margin: -2px auto 8px; }
 .wc-hit { border: 1px solid #e8e9f0; background: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
@@ -372,15 +402,9 @@ export const CHAT_CSS = `${SPEC_CSS}
 .wc-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
 .wc-file { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: #f1f0ff; color: #3f35c4; border: 1px solid #dcd8ff; border-radius: 8px; padding: 3px 4px 3px 9px; }
 .wc-file em { font-style: normal; color: #0d7a52; font-size: 11.5px; }
-.wc-file.busy em { color: #8a5a00; } .wc-file.warn { background: #fffbe6; border-color: #ffe58f; max-width: 100%; } .wc-file.warn em { color: #8a5a00; white-space: normal; } .wc-file.err { background: #fff1f0; border-color: #ffccc7; color: #a8071a; } .wc-file.err em { color: #a8071a; }
+.wc-file.busy em { color: #8a5a00; } .wc-file.err { background: #fff1f0; border-color: #ffccc7; color: #a8071a; } .wc-file.err em { color: #a8071a; }
 .wc-file button { border: 0; background: transparent; color: #888; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
-.wc-mic { margin-left: auto; margin-right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e0e0ee; background: #fff; color: #555; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; } .wc-mic + .wc-send { margin-left: 0; } .wc-mic:disabled { opacity: .45; cursor: default; } .wc-mic.on { background: #e5484d; border-color: #e5484d; color: #fff; animation: wcPulse 1.4s ease-in-out infinite; }
-@keyframes wcPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,72,77,.35); } 50% { box-shadow: 0 0 0 6px rgba(229,72,77,0); } }
-.wc-rec { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #8a5a00; padding: 4px 12px 0; } .wc-rec.note { color: #888; } .wc-rec button { border: 0; background: transparent; color: #999; cursor: pointer; }
-.wc-rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; flex: none; }
-.wc-rec-lv { width: 90px; height: 4px; border-radius: 2px; background: #f0e6d6; overflow: hidden; display: inline-block; } .wc-rec-lv i { display: block; height: 100%; background: #e5484d; transition: width .08s; }
-.wc-soon { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #555; padding: 4px 12px 0; } .wc-soon button { border: 1px solid #e0e0ee; background: #fff; border-radius: 6px; font: inherit; font-size: 12px; padding: 1px 8px; cursor: pointer; color: #555; }
-.wc-soon-bar { width: 60px; height: 4px; border-radius: 2px; background: #eee; overflow: hidden; } .wc-soon-bar i { display: block; height: 100%; background: #6055f5; animation: wcSoon 1.1s linear forwards; } @keyframes wcSoon { from { width: 0; } to { width: 100%; } }
+${COMPOSER_EXTRA_CSS}
 .wc-clip { border: 1px solid #e0e0ee; background: #fff; color: #555; font: inherit; font-size: 12.5px; border-radius: 8px; padding: 3px 10px; margin-left: 8px; cursor: pointer; } .wc-clip:disabled { opacity: .5; }
 .wc-send { margin-left: auto; width: 32px; height: 32px; border-radius: 10px; border: 0; background: #6055f5; color: #fff; font-size: 16px; cursor: pointer; }
 .wc-send:disabled { opacity: .25; cursor: default; } .wc-send.stop { background: #7a756a; font-size: 12px; }
