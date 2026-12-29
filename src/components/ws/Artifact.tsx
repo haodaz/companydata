@@ -47,12 +47,12 @@ export function ArtifactPanel({ art, onClose, onSpaceDone, openArt, onResize }: 
 }
 
 function WorkArt({ token, k, tab }: { token: string; k: string; tab: string }) {
-  const [d, setD] = useState<any>(null); const [err, setErr] = useState('');
-  useEffect(() => { setD(null); fetch(`/api/work/${token}/owner?k=${encodeURIComponent(k)}`).then(r => r.json()).then(j => j.ok ? setD(j) : setErr(j.error)).catch(e => setErr(e.message)); }, [token, k]);
+  const [d, setD] = useState<any>(null); const [err, setErr] = useState(''); const [n, setN] = useState(0);
+  useEffect(() => { if (!n) setD(null); fetch(`/api/work/${token}/owner?k=${encodeURIComponent(k)}`).then(r => r.json()).then(j => j.ok ? setD(j) : setErr(j.error)).catch(e => setErr(e.message)); }, [token, k, n]);
   if (err) return <div className="ws-muted">{err}</div>;
   if (!d) return <Skel lines={7} card />;
   const link = typeof location !== 'undefined' ? `${location.origin}/work/${token}` : `/work/${token}`;
-  return <WorkTaskDetail key={tab} task={d.task} sessions={d.sessions} shareLink={link} notes={d.task?.notes} defaultTab={tab} ownerKey={k} />;
+  return <WorkTaskDetail key={tab} task={d.task} sessions={d.sessions} shareLink={link} notes={d.task?.notes} defaultTab={tab} ownerKey={k} onChanged={() => setN(x => x + 1)} />;
 }
 
 function SpaceBuild({ art, onDone }: { art: Extract<Art, { kind: 'space_build' }>; onDone: (id: string) => void }) {

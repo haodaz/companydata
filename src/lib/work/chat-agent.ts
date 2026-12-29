@@ -52,6 +52,7 @@ export const WORK_CHAT_TOOLS: Anthropic.Tool[] = [
   { name: 'task_summary', description: '看一道已出的题的要点：业务问题、任务书、推进步骤、材料清单、评分标准、基线分。回答用户「题是什么样」「哪条标准是什么意思」用它。', input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
   { name: 'run_baseline', description: 'AI 先做一遍当基线（约 1 分钟）。出完题接着调。', input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
   { name: 'revise_task', description: '按用户的意见修订这个任务（没提到的部分不动；修订后基线作废，要重跑）。用户说「材料太少」「难度降一点」「换个角度」都用它。', input_schema: { type: 'object', properties: { task_id: { type: 'string' }, feedback: { type: 'string' } }, required: ['task_id', 'feedback'] } },
+  { name: 'task_versions', description: '这个任务的历史版本（12-28 起每次修订都存整版）：不传 restore 就列出每一版（第几版、怎么来的、标题、基线分）。用户说「刚才那版更好」「改回上一版」「回到第 N 版」：先列出来跟他对一下是哪一版，他确认了再传 restore=版号恢复（只换任务内容，用时、开放规则、岗位名保持现在的；现在这版也会存下来，随时能再换回来）。右边任务空间的「历史版本」里也能点着看、点着恢复。', input_schema: { type: 'object', properties: { task_id: { type: 'string' }, restore: { type: 'number', description: '要恢复到第几版；用户确认后才传' } }, required: ['task_id'] } },
   { name: 'update_task_settings', description: '直接改任务设置，不经过模型改写、马上生效：title 改任务标题（2–40 字）；time_minutes 改限时（15–240 分钟，计时器跟着变；任务书里写的时长也一并替换）；auto_submit 开关到点自动提交（false = 时长只作建议，超时可以继续）；allow_retake 允许某个已经做完或到点的人重做（照用户说的名字或手机邮箱）；time_mode / open_until / resubmit / show_rank / public_board 改时间方式和开放规则（不限时、开放到、自己再提交、名次、排行榜）；extend_who + extend_minutes 给某个人加时，已经提交的（到点被收的或自己交的）会重新打开接着做、这次的评估作废、再提交时重评；role 改岗位名 / 要找的人（页头显示的那个，任务书里的旧名字一起换）；company 改企业名（企业名写错 / 数据部更正后：页头、出任务依据里的企业画像、任务书、材料、评分标准里的旧名一起换），用户只说「按企业库同步企业名」就传 sync_company=true（按企业库里当前的名字改）；attachments 把用户这回上传的图 / 文件补进材料包（候选人能看原图，消息里【文件】行的 url / name / mime / text 原样传；text 太长可以不传，服务端按地址读全文）；refresh_images 把材料包里没看成的图（只有「附图：文件名」）重新看一遍、补上说明——用户说「补图片说明」「AI 看不到图」就传 true。返回里说没改成的，照实告诉用户，不要接着重跑基线。用户说「时长改成 X」「不用卡时间」「让某人重做」「标题改成 X」「岗位名 / 职位改成 X」「公司名错了 / 企业名改成 X」「按企业库同步企业名」「把这张图附到任务里」「候选人看不到图」一律用它，不要用 revise_task。', input_schema: { type: 'object', properties: { ...OPEN_PROPS, title: { type: 'string', description: '新的任务标题' }, auto_submit: { type: 'boolean' }, allow_retake: { type: 'string', description: '要重做的人的名字或手机邮箱' }, extend_who: { type: 'string', description: '要加时 / 接着做的人的名字或手机邮箱' }, extend_minutes: { type: 'number', description: '加多少分钟（5–600），默认 30' }, task_id: { type: 'string' }, time_minutes: { type: 'number' }, role: { type: 'string', description: '新的岗位名或要找的人，照用户原话' }, company: { type: 'string', description: '正确的企业名' }, sync_company: { type: 'boolean', description: '按企业库里这家企业当前的名字同步' }, refresh_images: { type: 'boolean', description: '重新看材料包里没看成的图' }, attachments: { type: 'array', items: { type: 'object', properties: { url: { type: 'string' }, name: { type: 'string' }, mime: { type: 'string' }, text: { type: 'string' }, image: { type: 'boolean' } }, required: ['url', 'name'] } } }, required: ['task_id'] } },
   { name: 'ask_user', description: '需要用户决定时用：一句话的问题 + 2–4 个短选项（不带编号；也可以自己打字）。出任务前确认题意、选企业 / 岗位有歧义、要不要照参考资料出，用它。出任务前复述题意那一次**必须同时填 spec**（任务规格卡，界面会显示成能直接改的卡片），其余时候不填。', input_schema: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } },
     spec: { type: 'object', description: '任务规格卡：和复述的那一行同一份内容，结构化给界面渲染；只在出任务前复述题意时填', properties: {
@@ -222,11 +223,27 @@ async function run(name: string, input: any, user: { email: string; role: string
         return { result: { error: '改完和原来一样，什么都没变（上传的图片和文件不经过改写；补图片说明用 update_task_settings 的 refresh_images）。照实告诉用户，基线不用重跑。' }, label: '没改动' };
       }
       const revisions = [...(t.task?.revisions || []), { at: new Date().toISOString(), feedback: feedback.slice(0, 1200), changelog, model }];
+      { const { saveVersion } = await import('@/lib/work/versions'); await saveVersion(t, { kind: 'revise', feedback: feedback.slice(0, 1200), changelog }, user.email); }   // 12-28：覆盖前存整版，能看、能退回
       const { error } = await db.from('work_tasks').update({ problem: next.problem, task: { ...next.task, env: next.env, revisions }, materials: next.materials, rubric: next.rubric, baseline: null, updated_at: new Date().toISOString() }).eq('id', t.id);
       if (error) throw new Error(error.message);
       refreshSignals(t.id);
       if (t.status === 'published') { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }   // 已发布的改完在后台重跑基准分（12-01）
       return { result: { changelog, baseline_cleared: true, baseline_rerun: t.status === 'published' }, ui: ui(t), label: '按意见改了' };
+    }
+    case 'task_versions': {
+      const t = await loadMine(user, String(input.task_id));
+      const { listVersions, restoreVersion } = await import('@/lib/work/versions');
+      const L = await listVersions(t);
+      if (input.restore != null) {
+        const v = L.versions.find(x => x.n === Number(input.restore));
+        if (!v) return { result: { error: `没有存第 ${input.restore} 版的整份${L.missing ? `（12-28 之前的 ${L.missing} 版只有修订说明，没存整版）` : ''}；能恢复的：${L.versions.map(x => x.n).join('、') || '还没有'}` }, label: '没找到那一版' };
+        const r = await restoreVersion(t, v.id, user.email);
+        refreshSignals(t.id);
+        const fresh = await loadMine(user, t.id);
+        if (fresh.status === 'published' && r.baseline == null) { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }
+        return { result: { restored: `第 ${r.from} 版 → 换回第 ${r.to} 版的内容，现在是第 ${r.now} 版`, baseline: r.baseline ?? '那一版没有基线，要重跑' }, ui: ui(fresh), label: `恢复到第 ${r.to} 版` };
+      }
+      return { result: { current: { n: L.current.n, title: L.current.title, how: L.current.changelog, baseline: L.current.baseline }, versions: L.versions.map(v => ({ n: v.n, title: v.title, how: v.changelog, feedback: s(v.feedback, 200), baseline: v.baseline })), missing_before_feature: L.missing }, label: `${L.versions.length + 1} 个版本` };
     }
     case 'update_task_settings': {
       const t = await loadMine(user, String(input.task_id));

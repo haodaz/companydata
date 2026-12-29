@@ -7,7 +7,7 @@
 import { NewModeSwitch, WorkTopBar } from '@/components/work/WorkTopBar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Md } from '@/components/ws/Md';
-import { CHAT_CSS as CSS, Composer, fromHistory, RUNNING, type Item, CompanyHits, inlineUi, AskBlock, BuildParts, userText } from '@/components/work/ChatKit';
+import { CHAT_CSS as CSS, Composer, fromHistory, RUNNING, type Item, CompanyHits, inlineUi, AskBlock, BuildParts, userText, threadModel } from '@/components/work/ChatKit';
 type Art = { kind: 'work_task'; token: string; owner_key: string; title: string; task_id: string; _n?: number };
 
 // 2026-11-03：引导用户先用大白话说一句最实际的要求（不用一次说全，缺的助理会问）；点卡片把例句放进输入框改，不直接发
@@ -43,6 +43,7 @@ export default function WorkChatPage() {
     abortRef.current?.abort(); setBusy(false); setThreadId(id); setItems([]); setArt(null);
     const j = await (await fetch(`/api/admin/work/chat?id=${id}`)).json(); if (!j.ok) return;
     setItems(fromHistory(j.thread.messages || []));
+    { const m = threadModel(j.thread.messages || []); if (m) setModel(m); }
     const last = [...(j.thread.messages || [])].reverse().flatMap((m: any) => (m.role === 'tool' ? [...m.results].reverse() : [])).find((r: any) => r.ui && !inlineUi(r.ui));
     if (last) setArt(last.ui);
   };

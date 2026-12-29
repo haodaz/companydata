@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Md } from '@/components/ws/Md';
 import { ReportView } from '@/components/work/ReportView';
-import { CHAT_CSS, CmdChips, Composer, fillComposer, fromHistory, QuickCards, RUNNING, type Item, CompanyHits, inlineUi, AskBlock, BuildParts, userText } from '@/components/work/ChatKit';
+import { CHAT_CSS, CmdChips, Composer, fillComposer, fromHistory, QuickCards, RUNNING, type Item, CompanyHits, inlineUi, AskBlock, BuildParts, userText, threadModel } from '@/components/work/ChatKit';
 import { CMDS, CMDS_REPORT, CMDS_TASK, QUICK, savedModel } from '../ask';
 import { WsTour } from '../ui';
 import type { TourStep } from '@/components/work/Tour';
@@ -51,6 +51,7 @@ function WorkHome() {
     abortRef.current?.abort(); setBusy(false); setThreadId(id); setItems([]); setArt(null);
     const j = await (await fetch(`/api/admin/work/chat?id=${id}`)).json(); if (!j.ok) return;
     setItems(fromHistory(j.thread.messages || []));
+    setModel(threadModel(j.thread.messages || []) || savedModel());
     const last = [...(j.thread.messages || [])].reverse().flatMap((m: any) => (m.role === 'tool' ? [...m.results].reverse() : [])).find((r: any) => r.ui && !inlineUi(r.ui));
     if (last) setArt(last.ui);
   }, []);

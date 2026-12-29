@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { getSessionUser } from '@/lib/session';
-import { appendUser, runTurn, WS_MODEL, type Msg } from '@/lib/ws/agent';
+import { appendUser, tagModel, runTurn, WS_MODEL, type Msg } from '@/lib/ws/agent';
 import { workChatKit } from '@/lib/work/chat-agent';
 import { isKnownModel } from '@/lib/model-options';
 
@@ -30,12 +30,12 @@ export async function POST(req: NextRequest) {
       const send = (o: any) => { try { controller.enqueue(enc.encode(JSON.stringify(o) + '\n')); } catch {} };
       send({ t: 'thread', id: thread.id, title: thread.title, model });
       let added: Msg[] = [];
-      const save = async (a: Msg[]) => { await db.from('work_threads').update({ messages: [...history, ...a], updated_at: new Date().toISOString() }).eq('id', thread.id); };
+      const save = async (a: Msg[]) => { await db.from('work_threads').update({ messages: [...history, ...tagModel(a, model)], updated_at: new Date().toISOString() }).eq('id', thread.id); };
       try { added = await runTurn(history, model, { org: { name: '真活台', kind: 'work' }, email: user.email } as any, e => send(e), save, kit); }
       catch (e: any) { send({ t: 'error', message: String(e?.message || e).slice(0, 400) }); }
       // 这段对话出的题挂到线程上（右侧面板和「最近」列表用）
       const task = [...added].reverse().flatMap((m: any) => (m.role === 'tool' ? m.results : [])).find((r: any) => r.ui?.kind === 'work_task');
-      await db.from('work_threads').update({ messages: [...history, ...added], ...(task ? { task_id: task.ui.task_id } : {}), updated_at: new Date().toISOString() }).eq('id', thread.id);
+      await db.from('work_threads').update({ messages: [...history, ...tagModel(added, model)], ...(task ? { task_id: task.ui.task_id } : {}), updated_at: new Date().toISOString() }).eq('id', thread.id);
       send({ t: 'done' });
       controller.close();
     },

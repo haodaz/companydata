@@ -10,6 +10,7 @@ import { withCost, logTokenUsage } from '@/lib/token-logger';
 import { generateContent } from '@/lib/llm-client';
 import { reviewGeneric } from '@/lib/work/compare';
 import { analyzeAiUse, ensureAiPolicy, fluencyOf } from '@/lib/work/grader';
+import { getVersion, listVersions, restoreVersion, saveVersion } from '@/lib/work/versions';
 
 export const runtime = 'nodejs';
 export const maxDuration = 800;   // 12-01：发布 / 修订后在后台补 AI 基准分（after()），AI 做一遍再评一遍常超过 5 分钟
@@ -26,6 +27,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const { token } = await params;
   const t = await auth(token, req);
   if (!t) return NextResponse.json({ ok: false, error: '管理链接不对' }, { status: 404 });
+  // 历史版本（12-28）：?versions=1 列表；?version=<id> 读那一版整份
+  if (req.nextUrl.searchParams.get('versions')) return NextResponse.json({ ok: true, ...(await listVersions(t)) });
+  const vid = req.nextUrl.searchParams.get('version');
+  if (vid) { const v = await getVersion(t.id, vid); return v ? NextResponse.json({ ok: true, version: v }) : NextResponse.json({ ok: false, error: '没找到这一版' }, { status: 404 }); }
   const { data: sessions } = await db.from('work_sessions').select('id, participant, started_at, submitted_at, score, report, deliverable, events').eq('task_id', t.id).order('created_at', { ascending: false });
   // 到点后人没回来的作答：出任务的人打开管理页时代为收卷（一次最多 3 份，评完下次刷新能看到）
   const left = (sessions || []).filter(s => !s.submitted_at && new Date(s.started_at).getTime() >= AUTO_FROM && timing(t.task, s).closed).slice(0, 3);
@@ -131,6 +136,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const t = await auth(token, req);
   if (!t) return NextResponse.json({ ok: false, error: '管理链接不对' }, { status: 404 });
   const body = await req.json().catch(() => ({}));
+  // 恢复到某一版（12-28）：{ restore_version: <版本 id> }；现在这版先存起来，恢复也能再退回
+  if (body.restore_version) {
+    try {
+      const r = await restoreVersion(t, String(body.restore_version), t.created_by);
+      refreshSignals(t.id);
+      if (t.status === 'published' && r.baseline == null) { const { ensureBaselineLater } = await import('@/lib/work/generator'); await ensureBaselineLater(t.id); }
+      return NextResponse.json({ ok: true, ...r });
+    } catch (e: any) { return NextResponse.json({ ok: false, error: String(e?.message || e) }, { status: 400 }); }
+  }
   // 这道任务的 AI 使用标准（2026-10-30）：{ ai_policy: true } 读（没有就生成），{ ai_policy: true, force: true } 重新生成
   if (body.ai_policy) {
     try {
@@ -199,6 +213,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       const cur = { env: t.task?.env || { type: 'doc' }, problem: t.problem, task: t.task, materials: t.materials, rubric: t.rubric };
       const { task: next, model, changelog } = await withCost({ tool_name: 'work', task_name: 'Revise · 按意见修订', stage: 'create', actor: t.created_by }, () => reviseTask(cur, t.context, body.feedback.trim()));
       const revisions = [...(t.task?.revisions || []), { at: new Date().toISOString(), feedback: body.feedback.trim().slice(0, 1200), changelog, model }];
+      await saveVersion(t, { kind: 'revise', feedback: body.feedback.trim().slice(0, 1200), changelog }, t.created_by);   // 12-28：覆盖前存整版
       const { error } = await db.from('work_tasks').update({ problem: next.problem, task: { ...next.task, env: next.env, revisions }, materials: next.materials, rubric: next.rubric, baseline: null, updated_at: new Date().toISOString() }).eq('id', t.id);
       if (error) throw new Error(error.message);
       refreshSignals(t.id);

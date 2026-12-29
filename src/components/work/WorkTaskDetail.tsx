@@ -11,6 +11,7 @@ import { ReportView } from '@/components/work/ReportView';
 import { Md } from '@/components/ws/Md';
 import { MdView, RulesView } from '@/components/work/WorkText';
 import { MODULES, type Module } from '@/lib/work/modules';
+import { VersionHistory } from '@/components/work/VersionHistory';
 
 const { Text, Paragraph } = Typography;
 export const ENV_META: Record<string, { label: string; color: string }> = { doc: { label: '文档 / 对账台', color: 'purple' }, code: { label: '代码台', color: 'geekblue' }, sheet: { label: '表格 / 数据台', color: 'cyan' }, design: { label: '设计台', color: 'orange' }, plugin: { label: '真活插件 · 自己的工具', color: 'magenta' }, open: { label: '自己录制电脑操作', color: 'green' } };
@@ -24,7 +25,7 @@ export function envLabel(T: any) {
 /** 原题直发没有问题陈述，生成时填的是占位「出题人给的原题」：显示时跳过 */
 export const realStatement = (s?: string) => (s && !/^(出题人给的原题|出任务的人给的原题|Task provided by )/.test(s) ? s : '');
 
-export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab, ownerKey, inlineEdit = true }: { /** 任务空间把岗位名 / 用时放到上面的「调整这个任务」里，这里只显示（11-05） */ inlineEdit?: boolean; task: any; sessions: any[]; shareLink: string; notes?: string[]; defaultTab?: string; /** 有管理密钥才能补算 AI 使用分 */ ownerKey?: string }) {
+export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab, ownerKey, inlineEdit = true, onChanged }: { /** 恢复历史版本后让外面重新拉数据（不传就整页刷新） */ onChanged?: () => void; /** 任务空间把岗位名 / 用时放到上面的「调整这个任务」里，这里只显示（11-05） */ inlineEdit?: boolean; task: any; sessions: any[]; shareLink: string; notes?: string[]; defaultTab?: string; /** 有管理密钥才能补算 AI 使用分 */ ownerKey?: string }) {
   // 出题人是不是用一句话说的要找什么样的人（和 lib/work/generator.ts 的 isNeedText 同一判断；那边是服务端模块，这里不能直接引）
   const isNeed = String(T.role || '').trim().length > 14 || /[，,。、]|要一个|能看懂|能把|的人/.test(String(T.role || ''));
   const { message, modal } = App.useApp();
@@ -205,7 +206,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
               <div><Tag color="gold">行业标准</Tag>{T.sources.standards.length ? T.sources.standards.slice(0, 4).join('；') : '没有挂到的标准'}</div>
             </div>
           </div>}
-          {!!T.task?.revisions?.length && <div style={{ marginTop: 12 }}><div style={{ fontWeight: 700, marginBottom: 4 }}>修订记录</div>{T.task.revisions.map((r: any, i: number) => <div key={i} style={{ fontSize: 13, padding: '6px 0', borderTop: '1px solid #f0f0f5' }}><Text type="secondary">{new Date(r.at).toLocaleString('zh-CN', { hour12: false })}</Text> · 意见：{r.feedback}<div style={{ color: '#12a150' }}>改动：{r.changelog}</div></div>)}</div>}
+          {ownerKey && tokOf() ? <VersionHistory token={tokOf()!} ownerKey={ownerKey} revisions={T.task?.revisions || []} onRestored={onChanged} /> : !!T.task?.revisions?.length && <div style={{ marginTop: 12 }}><div style={{ fontWeight: 700, marginBottom: 4 }}>修订记录</div>{T.task.revisions.map((r: any, i: number) => <div key={i} style={{ fontSize: 13, padding: '6px 0', borderTop: '1px solid #f0f0f5' }}><Text type="secondary">{new Date(r.at).toLocaleString('zh-CN', { hour12: false })}</Text> · 意见：{r.feedback}<div style={{ color: '#12a150' }}>改动：{r.changelog}</div></div>)}</div>}
         </div> },
         ...(T.task?.stages?.length ? [{ key: 'q', label: `推进步骤（${T.task.stages.length}）`, children: <div>
           <Paragraph type="secondary" style={{ fontSize: 13 }}>照深度样本出的案例推进式真活：候选人一步一步看信息、作答；参考答案和算式只有这里和评估 AI 看得到。测算的数都由平台按算式重算过。</Paragraph>
@@ -217,7 +218,7 @@ export function WorkTaskDetail({ task: T, sessions, shareLink, notes, defaultTab
           </div>)}
         </div> }] : []),
         { key: 'm', label: `材料包（${mats.length}）`, children: <>{ownerKey && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '8px 12px', border: '1px dashed #d9dbe6', borderRadius: 10, flexWrap: 'wrap' }}>
-            <label style={{ cursor: 'pointer', color: '#6055f5', fontWeight: 600 }}>{matBusy ? '上传中…' : '＋ 上传素材'}<input type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.gif" style={{ display: 'none' }} disabled={matBusy} onChange={e => { addMats(e.target.files); e.target.value = ''; }} /></label>
+            <label style={{ cursor: 'pointer', color: '#6055f5', fontWeight: 600 }}>{matBusy ? '上传中…' : '＋ 上传素材'}<input type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.gif,.zip,.ai,.psd,.sketch,.fig" style={{ display: 'none' }} disabled={matBusy} onChange={e => { addMats(e.target.files); e.target.value = ''; }} /></label>
             <Text type="secondary" style={{ fontSize: 12 }}>给候选人的文件：PDF / Word(docx) / Excel / CSV / TXT / 图片，单个 20MB 内。图片会让 AI 看一遍写说明，文档会抽出文字。改文件就是删掉再传新的；AI 写的材料用「按意见修订」改。</Text>
           </div>}
           {mats.map((m: any) => <div key={m.id} style={{ marginBottom: 14 }}><b>{m.id} {m.title}</b> <Tag>{m.kind === 'file' ? '附件' : m.kind}</Tag>{m.kind === 'file' && m.url && <a href={m.url} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>打开 ↗</a>}{ownerKey && m.kind === 'file' && <a onClick={() => delMat(m)} style={{ marginRight: 8, color: '#c0392b' }}>删除</a>}<Tag color={m.source === 'db' ? 'green' : m.source === 'generated' ? 'orange' : 'gold'}>{m.source === 'db' ? '来自材料' : m.source === 'generated' ? '补写' : '混合'}</Tag>{m.basis && <Text type="secondary"> 依据：{m.basis}</Text>}<MdView text={m.content} style={{ background: '#fafbff', padding: 10, borderRadius: 8, fontSize: 13, marginTop: 6 }} /></div>)}</> },

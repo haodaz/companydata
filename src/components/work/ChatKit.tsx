@@ -6,7 +6,7 @@
  */
 import { ScalePicker, scaleName } from '@/components/work/ScalePicker';
 import { DEFAULT_AUTO_SUBMIT } from '@/lib/work/deadline';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MODEL_OPTIONS } from '@/lib/model-options';
 
 export type Item =
@@ -17,7 +17,9 @@ export type Item =
   | { k: 'error'; text: string };
 
 export const MODELS = MODEL_OPTIONS.filter(m => /^(claude-|gpt-|qwen)/.test(m.id));
-export const RUNNING: Record<string, string> = { find_company: '在企业库里搜', company_brief: '看这家企业的材料', suggest_roles: '找岗位', my_references: '看参考资料', read_reference: '读参考资料（约 1 分钟）', create_task: '出任务中（约 2 分钟：拼材料、锚定问题、写任务书、做材料包、定标准）', task_summary: '看这个任务', run_baseline: 'AI 先做一遍当基线（约 1 分钟）', revise_task: '按意见修订', update_task_settings: '改设置', publish_task: '发布', publish_verbatim: '原题直发', my_tasks: '看你出过的题', task_people: '看谁做了这个任务', read_report: '读报告', compare_people: '并排比', task_insights: '看整道题的作答情况', set_task_status: '改上下架', open_panel: '在右边打开', search_library: '在任务库里找', kb_lookup: '查知识库', kb_save: '存进知识库' };
+/** 这条对话上次用的模型（12-28 潜历 Yabi：回到对话别跳回列表第一个）：取最后一条记了模型的 AI 回复；旧对话没记就返回空 */
+export const threadModel = (ms: any[]): string => { const m = [...(ms || [])].reverse().find((x: any) => x?.role === 'assistant' && x.model)?.model; return m && MODELS.some(o => o.id === m) ? m : ''; };
+export const RUNNING: Record<string, string> = { find_company: '在企业库里搜', company_brief: '看这家企业的材料', suggest_roles: '找岗位', my_references: '看参考资料', read_reference: '读参考资料（约 1 分钟）', create_task: '出任务中（约 2 分钟：拼材料、锚定问题、写任务书、做材料包、定标准）', task_summary: '看这个任务', run_baseline: 'AI 先做一遍当基线（约 1 分钟）', revise_task: '按意见修订', task_versions: '看历史版本', update_task_settings: '改设置', publish_task: '发布', publish_verbatim: '原题直发', my_tasks: '看你出过的题', task_people: '看谁做了这个任务', read_report: '读报告', compare_people: '并排比', task_insights: '看整道题的作答情况', set_task_status: '改上下架', open_panel: '在右边打开', search_library: '在任务库里找', kb_lookup: '查知识库', kb_save: '存进知识库' };
 
 export type Cmd = { t: string; p: string };
 /** 把一条指令放进输入框，选中第一个【空位】让人直接改 */
@@ -39,14 +41,69 @@ export function QuickCards({ items, setText }: { items: { t: string; d: string; 
   return <div className="wc-quick">{items.map(c => <button key={c.t} onClick={() => fillComposer(setText, c.p)}><b>{c.t}</b><span>{c.d}</span></button>)}</div>;
 }
 
-const FMT = 'PDF / Word(docx) / Excel / CSV / TXT / 图片，单个 20MB 内';
-const OK_EXT = /\.(pdf|docx|txt|md|csv|xlsx|xls|png|jpe?g|webp|gif)$/i;
+const FMT = 'PDF / Word(docx) / Excel / PPT(pptx) / CSV / TXT / 图片 / zip，单个 20MB 内';
+// 12-28 潜历 Yabi：加 zip（解开逐个读）、pptx；.ai / .psd 等设计源文件能传、AI 读不了（候选人可下载原件）
+const OK_EXT = /\.(pdf|docx|pptx|txt|md|csv|xlsx|xls|png|jpe?g|webp|gif|zip|ai|psd|sketch|fig)$/i;
+const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.gif,.zip,.ai,.psd,.sketch,.fig';
+
+/**
+ * 语音输入（12-28 潜历 Yabi，交互照 call-4-me）：点一下开始说、再点一下停；麦克风只在两次点击之间开着。
+ * 录音传 /api/work/transcribe 转成文字（不存），接在输入框里；1 秒后自动发出，期间可以点「取消」留在输入框里改。一段最多 3 分钟。
+ */
+function useVoice(onText: (t: string) => void) {
+  const [mode, setMode] = useState<'' | 'listening' | 'wait'>('');
+  const [level, setLevel] = useState(0);
+  const [note, setNote] = useState('');
+  const r = useRef<{ rec?: MediaRecorder; stream?: MediaStream; chunks: Blob[]; t0: number; raf: number; cap: any }>({ chunks: [], t0: 0, raf: 0, cap: 0 });
+  const [ok, setOk] = useState(false);   // 服务端渲染时不知道，挂上后再判断（避免水合对不上）
+  useEffect(() => { setOk(!!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'); }, []);
+  useEffect(() => () => { r.current.stream?.getTracks().forEach(t => t.stop()); cancelAnimationFrame(r.current.raf); clearTimeout(r.current.cap); }, []);
+  const stop = () => {
+    const x = r.current; if (!x.rec || x.rec.state === 'inactive') return;
+    cancelAnimationFrame(x.raf); clearTimeout(x.cap);
+    x.rec.stop(); x.stream?.getTracks().forEach(t => t.stop());   // 第二下点完麦克风立刻关
+    setMode('wait'); setLevel(0);
+  };
+  const start = async () => {
+    setNote('');
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+    catch { setNote('麦克风没打开（浏览器拦了），打字也行'); return; }
+    const x = r.current; x.stream = stream; x.chunks = []; x.t0 = Date.now();
+    const rec = new MediaRecorder(stream); x.rec = rec;
+    rec.ondataavailable = e => { if (e.data.size) x.chunks.push(e.data); };
+    rec.onstop = async () => {
+      const secs = (Date.now() - x.t0) / 1000;
+      const blob = new Blob(x.chunks, { type: rec.mimeType || 'audio/webm' }); x.chunks = [];
+      let text = '';
+      try {
+        if (blob.size >= 1500) {
+          const fd = new FormData(); fd.append('audio', blob, 'clip'); fd.append('secs', String(Math.round(secs)));
+          const j = await (await fetch('/api/work/transcribe', { method: 'POST', body: fd })).json();
+          if (!j.ok) throw new Error(j.error);
+          text = String(j.text || '').trim();
+        }
+      } catch (e: any) { setNote(e?.message || '没听清，再说一次或者打字'); setMode(''); return; }
+      setMode('');
+      if (!text) { setNote('没听清，再说一次或者打字'); return; }
+      onText(text);
+    };
+    rec.start(); setMode('listening');
+    x.cap = setTimeout(stop, 180_000);
+    // 小音量条
+    const ac = new AudioContext(); const an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an);
+    const data = new Uint8Array(an.fftSize);
+    const tick = () => { if (rec.state === 'inactive') { ac.close(); return; } an.getByteTimeDomainData(data); let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v - 128)); setLevel(Math.min(100, 8 + (peak / 128) * 220)); x.raf = requestAnimationFrame(tick); };
+    tick();
+  };
+  return { ok, mode, level, note, setNote, toggle: () => (mode === 'listening' ? stop() : mode === '' ? start() : undefined) };
+}
 
 export function Composer({ text, setText, busy, send, stop, model, setModel, placeholder, autoFocus, commands }: { text: string; setText: (t: string) => void; busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; placeholder?: string; autoFocus?: boolean; commands?: Cmd[] }) {
   // 上传文件：以【文件】行附进消息；是素材还是参考资料由出题助理按语境判断（默认素材）
   // 2026-11-03：文件先显示成输入框上方的小卡片（不再把一长串【文件】行塞进输入框）；还在上传 / 看图时锁住发送——以前图没处理完就发出去，图就没带上（潜历反馈）
   const fileRef = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<{ key: string; name: string; line?: string; err?: string }[]>([]);
+  const [files, setFiles] = useState<{ key: string; name: string; line?: string; err?: string; warn?: string }[]>([]);
   const up = files.some(f => !f.line && !f.err);
   // 11-05 潜历：能拖进来、说清楚能传什么。拖拽 / 粘贴截图 / 📎 三个入口都走这里；不支持的格式和超大文件在这儿就挡下
   const [drag, setDrag] = useState(false);
@@ -54,7 +111,7 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
     if (!list?.length) return;
     const all = Array.from(list as ArrayLike<File>);
     const bad = all.filter(f => !OK_EXT.test(f.name) || f.size > 20 * 1024 * 1024);
-    if (bad.length) setFiles(x => [...x, ...bad.map(f => ({ key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: f.name, err: f.size > 20 * 1024 * 1024 ? '超过 20MB' : '传不了：只收 PDF / Word(docx) / Excel / CSV / TXT / 图片' }))]);
+    if (bad.length) setFiles(x => [...x, ...bad.map(f => ({ key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: f.name, err: f.size > 20 * 1024 * 1024 ? '超过 20MB' : '传不了：只收 PDF / Word(docx) / Excel / PPT(pptx) / CSV / TXT / 图片 / zip / 设计源文件' }))]);
     const picked = all.filter(f => !bad.includes(f)).slice(0, 6).map(f => ({ f, key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }));
     setFiles(x => [...x, ...picked.map(({ f, key }) => ({ key, name: f.name }))]);
     await Promise.all(picked.map(async ({ f, key }) => {
@@ -62,8 +119,8 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
         const fd = new FormData(); fd.append('file', f);
         const j = await (await fetch('/api/admin/work/attach', { method: 'POST', body: fd })).json();
         if (!j.ok) throw new Error(j.error || '没传上');
-        const line = `【文件】${j.name}｜${j.url}｜${j.mime}${j.text ? `｜文字摘录：${String(j.text).slice(0, 1500).replace(/\s+/g, ' ')}` : j.image ? '｜图片' : ''}`;
-        setFiles(x => x.map(y => y.key === key ? { ...y, name: j.name || y.name, line } : y));
+        const line = `【文件】${j.name}｜${j.url}｜${j.mime}${j.text ? `｜文字摘录：${String(j.text).slice(0, 1500).replace(/\s+/g, ' ')}` : j.image ? '｜图片' : j.warn ? `｜AI 读不了内容（${j.warn.split('，')[0]}），原件留给候选人下载` : ''}`;
+        setFiles(x => x.map(y => y.key === key ? { ...y, name: j.name || y.name, line, warn: j.warn } : y));
       } catch (e: any) { setFiles(x => x.map(y => y.key === key ? { ...y, err: e.message || '没传上' } : y)); }
     }));
   };
@@ -73,6 +130,17 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
   const ready = files.filter(f => f.line);
   const canSend = !up && (!!text.trim() || ready.length > 0);
   const go = () => { if (!canSend) return; send([text.trim() || '（附上文件）', ...ready.map(f => f.line!)].join('\n')); setFiles([]); };
+  // 说完：接在输入框里，1 秒后自动发；点「取消」就留在输入框里改。文件还在传时不自动发
+  const [soon, setSoon] = useState(false); const soonRef = useRef<any>(0);
+  const voice = useVoice(said => {
+    const full = [text.trim(), said].filter(Boolean).join(' ');
+    setText(full);
+    if (up || busy) return;
+    setSoon(true);
+    soonRef.current = setTimeout(() => { setSoon(false); send([full, ...ready.map(f => f.line!)].join('\n')); setFiles([]); }, 1100);
+  });
+  const cancelSoon = () => { clearTimeout(soonRef.current); setSoon(false); setTimeout(() => (document.querySelector('.wc-composer textarea') as HTMLTextAreaElement | null)?.focus(), 0); };
+  useEffect(() => () => clearTimeout(soonRef.current), []);
   return (
     <div className={`wc-composer${drag ? ' drag' : ''}`}
       onDragOver={e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); if (!drag) setDrag(true); } }}
@@ -80,7 +148,7 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
       onDrop={e => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); setDrag(false); if (!busy) attach(e.dataTransfer.files); }}>
       {drag && <div className="wc-drop">松手就上传<small>{FMT}</small></div>}
       {slash.length > 0 && <div className="wc-slash">{slash.map((c, i) => <button key={c.t} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onClick={() => fillComposer(setText, c.p)}><b>/{c.t}</b><span>{c.p}</span></button>)}</div>}
-      {files.length > 0 && <div className="wc-files">{files.map(f => <span key={f.key} className={`wc-file${f.err ? ' err' : !f.line ? ' busy' : ''}`}>📎 {f.name}<em>{f.err ? f.err : !f.line ? '上传中，图片要先看一遍…' : '已就绪'}</em><button onClick={() => setFiles(x => x.filter(y => y.key !== f.key))} title="去掉">×</button></span>)}</div>}
+      {files.length > 0 && <div className="wc-files">{files.map(f => <span key={f.key} className={`wc-file${f.err ? ' err' : !f.line ? ' busy' : f.warn ? ' warn' : ''}`}>📎 {f.name}<em title={f.warn || ''}>{f.err ? f.err : !f.line ? '上传中，图片 / 压缩包要先看一遍…' : f.warn ? f.warn : '已就绪'}</em><button onClick={() => setFiles(x => x.filter(y => y.key !== f.key))} title="去掉">×</button></span>)}</div>}
       <textarea value={text} autoFocus={autoFocus} rows={2} placeholder={placeholder || '说一句最实际的要求，比如：我们缺一个能把销售数据理清楚的人'} onChange={e => setText(e.target.value)}
         onPaste={e => { const fs2 = Array.from(e.clipboardData?.files || []); if (fs2.length) { e.preventDefault(); attach(fs2.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `截图-${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}${i ? '-' + i : ''}.png`, { type: f.type || 'image/png' }))); } }}
         onKeyDown={e => {
@@ -91,10 +159,14 @@ export function Composer({ text, setText, busy, send, stop, model, setModel, pla
           }
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); }
         }} />
+      {voice.mode && <div className="wc-rec"><span className="wc-rec-dot" />{voice.mode === 'listening' ? <>在听…说完再点一下麦克风<span className="wc-rec-lv"><i style={{ width: `${voice.level}%` }} /></span></> : '转成文字…'}</div>}
+      {soon && <div className="wc-soon"><span className="wc-soon-bar"><i /></span>马上发出<button onClick={cancelSoon}>取消，我改一下</button></div>}
+      {voice.note && !voice.mode && <div className="wc-rec note">{voice.note}<button onClick={() => voice.setNote('')}>×</button></div>}
       <div className="wc-bar">
         <select className="wc-model" value={model} onChange={e => setModel(e.target.value)}>{MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-        <span className="wc-clip-w"><button className="wc-clip" aria-label={`上传文件（${FMT}）`} disabled={busy} onClick={() => fileRef.current?.click()}>📎 文件</button><span className="wc-tip" role="tooltip">给候选人的素材，或让 AI 照着出的参考资料，传完说一句是哪种就行。<br />也可以拖进输入框、直接粘贴截图。<br />{FMT}<br />Word 请存成 .docx，PPT 请导出成 PDF。</span></span>
-        <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp,.gif" style={{ display: 'none' }} onChange={e => { attach(e.target.files); e.target.value = ''; }} />
+        <span className="wc-clip-w"><button className="wc-clip" aria-label={`上传文件（${FMT}）`} disabled={busy} onClick={() => fileRef.current?.click()}>📎 文件</button><span className="wc-tip" role="tooltip">给候选人的素材，或让 AI 照着出的参考资料，传完说一句是哪种就行。<br />也可以拖进输入框、直接粘贴截图。<br />{FMT}<br />Word 请存成 .docx；.ai / .psd 等设计源文件能传，但 AI 读不了，最好再导一份 PDF 或 PNG。</span></span>
+        <input ref={fileRef} type="file" multiple accept={ACCEPT} style={{ display: 'none' }} onChange={e => { attach(e.target.files); e.target.value = ''; }} />
+        {voice.ok && <button className={`wc-mic${voice.mode === 'listening' ? ' on' : ''}`} disabled={busy || voice.mode === 'wait' || soon} onClick={voice.toggle} title={voice.mode === 'listening' ? '说完了，停' : '说话输入（点一下开始，再点一下停）'} aria-label="语音输入"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>}
         {busy ? <button className="wc-send stop" onClick={stop}>停</button> : <button className="wc-send" disabled={!canSend} title={up ? '文件还在处理，好了再发' : ''} onClick={go}>↑</button>}
       </div>
     </div>
@@ -300,8 +372,15 @@ export const CHAT_CSS = `${SPEC_CSS}
 .wc-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
 .wc-file { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: #f1f0ff; color: #3f35c4; border: 1px solid #dcd8ff; border-radius: 8px; padding: 3px 4px 3px 9px; }
 .wc-file em { font-style: normal; color: #0d7a52; font-size: 11.5px; }
-.wc-file.busy em { color: #8a5a00; } .wc-file.err { background: #fff1f0; border-color: #ffccc7; color: #a8071a; } .wc-file.err em { color: #a8071a; }
+.wc-file.busy em { color: #8a5a00; } .wc-file.warn { background: #fffbe6; border-color: #ffe58f; max-width: 100%; } .wc-file.warn em { color: #8a5a00; white-space: normal; } .wc-file.err { background: #fff1f0; border-color: #ffccc7; color: #a8071a; } .wc-file.err em { color: #a8071a; }
 .wc-file button { border: 0; background: transparent; color: #888; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+.wc-mic { margin-left: auto; margin-right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e0e0ee; background: #fff; color: #555; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; } .wc-mic + .wc-send { margin-left: 0; } .wc-mic:disabled { opacity: .45; cursor: default; } .wc-mic.on { background: #e5484d; border-color: #e5484d; color: #fff; animation: wcPulse 1.4s ease-in-out infinite; }
+@keyframes wcPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,72,77,.35); } 50% { box-shadow: 0 0 0 6px rgba(229,72,77,0); } }
+.wc-rec { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #8a5a00; padding: 4px 12px 0; } .wc-rec.note { color: #888; } .wc-rec button { border: 0; background: transparent; color: #999; cursor: pointer; }
+.wc-rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; flex: none; }
+.wc-rec-lv { width: 90px; height: 4px; border-radius: 2px; background: #f0e6d6; overflow: hidden; display: inline-block; } .wc-rec-lv i { display: block; height: 100%; background: #e5484d; transition: width .08s; }
+.wc-soon { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #555; padding: 4px 12px 0; } .wc-soon button { border: 1px solid #e0e0ee; background: #fff; border-radius: 6px; font: inherit; font-size: 12px; padding: 1px 8px; cursor: pointer; color: #555; }
+.wc-soon-bar { width: 60px; height: 4px; border-radius: 2px; background: #eee; overflow: hidden; } .wc-soon-bar i { display: block; height: 100%; background: #6055f5; animation: wcSoon 1.1s linear forwards; } @keyframes wcSoon { from { width: 0; } to { width: 100%; } }
 .wc-clip { border: 1px solid #e0e0ee; background: #fff; color: #555; font: inherit; font-size: 12.5px; border-radius: 8px; padding: 3px 10px; margin-left: 8px; cursor: pointer; } .wc-clip:disabled { opacity: .5; }
 .wc-send { margin-left: auto; width: 32px; height: 32px; border-radius: 10px; border: 0; background: #6055f5; color: #fff; font-size: 16px; cursor: pointer; }
 .wc-send:disabled { opacity: .25; cursor: default; } .wc-send.stop { background: #7a756a; font-size: 12px; }

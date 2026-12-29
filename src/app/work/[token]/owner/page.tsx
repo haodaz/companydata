@@ -121,7 +121,7 @@ function Inner() {
           </div>
         </div>
         <div style={{ background: '#fff', border: '1px solid #e8e9f0', borderRadius: 14, padding: '8px 18px 18px' }}>
-          <div data-tour="detail"><WorkTaskDetail task={T} sessions={d.sessions} shareLink={share} notes={T.notes} defaultTab={real.length ? 's' : 'p'} ownerKey={k} inlineEdit={false} /></div>
+          <div data-tour="detail"><WorkTaskDetail task={T} sessions={d.sessions} shareLink={share} notes={T.notes} defaultTab={real.length ? 's' : 'p'} ownerKey={k} inlineEdit={false} onChanged={load} /></div>
         </div>
       </div>
     </div>

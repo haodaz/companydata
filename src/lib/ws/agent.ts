@@ -14,7 +14,7 @@ export type Call = { id: string; name: string; input: any };
 export type Result = { id: string; name: string; content: string; is_error?: boolean; label?: string; ui?: ToolUi };
 export type Msg =
   | { role: 'user'; text: string; at?: string }
-  | { role: 'assistant'; text: string; calls: Call[]; provider?: string; raw?: any; at?: string }
+  | { role: 'assistant'; text: string; calls: Call[]; provider?: string; raw?: any; at?: string; /** 这句是哪个模型答的（12-28 潜历：回到对话时选回上次的模型） */ model?: string }
   | { role: 'tool'; results: Result[] };
 
 export type Ev =
@@ -126,6 +126,9 @@ export async function stepOnce(h: Msg[], model: string, kit: AgentKit, emit: (e:
 }
 
 /** 历史停在 ask_user 上时，把人的回答作为那个工具的结果接上（否则直接当一条用户消息） */
+/** 给这一轮新加的 AI 回复记上模型（存进对话历史，回到这条对话时前端选回它） */
+export const tagModel = (msgs: Msg[], model: string): Msg[] => msgs.map(m => (m.role === 'assistant' && !m.model ? { ...m, model } : m));
+
 export function appendUser(history: Msg[], text: string): Msg[] {
   const last = history[history.length - 1], prev = history[history.length - 2];
   const pendingIn = (m: Msg | undefined) => (m && m.role === 'assistant' ? m.calls.find(c => c.name === 'ask_user') : undefined);
