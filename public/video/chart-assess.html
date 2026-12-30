@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>员工 AI 能力盘点 · 图卡</title>
+<!-- 《员工 AI 能力盘点》短片的图卡：1600×900，白底。?id=three | routes | safe | what -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; color: #171a2b; font-family: ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif; }
+  .page { position: absolute; inset: 0; padding: 92px 110px; box-sizing: border-box; display: none; }
+  .page.on { display: block; }
+  .eb { font-size: 24px; font-weight: 700; color: #5b4fe9; letter-spacing: .08em; }
+  h1 { font-size: 58px; line-height: 1.25; margin: 16px 0 50px; font-weight: 800; }
+  .cards { display: grid; gap: 22px; }
+  .c { border-radius: 20px; padding: 32px 30px 34px; box-sizing: border-box; animation: up .6s both; animation-delay: calc(.25s + var(--i) * .22s); }
+  .c b { display: block; font-size: 22px; font-weight: 700; opacity: .7; margin-bottom: 16px; }
+  .c h3 { margin: 0 0 14px; font-size: 40px; line-height: 1.25; font-weight: 800; }
+  .c p { margin: 0; font-size: 25px; line-height: 1.5; color: #454b63; }
+  .x { opacity: .55; }
+  .x h3 { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(23,26,43,.45); }
+  .pick { outline: 4px solid #5b4fe9; }
+  .tag { display: inline-block; font-size: 20px; font-weight: 700; color: #fff; background: #5b4fe9; border-radius: 99px; padding: 3px 14px; margin-bottom: 14px; }
+  .flow { display: flex; align-items: center; gap: 18px; margin-top: 8px; }
+  .flow .c { flex: 1; height: 320px; }
+  .ar { font-size: 44px; color: #b4b0f0; font-weight: 800; }
+  @keyframes up { from { opacity: 0; transform: translateY(16px); } }
+</style></head>
+<body>
+<div class="page" id="three"><div class="eb">HR 负责人的年底任务</div><h1>看清全公司谁会用 AI 干活，先要过三关</h1>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="c" style="--i:0;background:#EEECFD;height:330px"><b>01</b><h3>测什么</h3><p>问卷问不出本事，要看他真用 AI 干一件岗位上的活</p></div>
+    <div class="c" style="--i:1;background:#E2F4F0;height:330px"><b>02</b><h3>怎么让全员进来</h3><p>上千人，不能卡在开账号、注册、登录上</p></div>
+    <div class="c" style="--i:2;background:#FBF0DD;height:330px"><b>03</b><h3>结果怎么看</h3><p>谁没做、谁卡住，哪个部门强、哪个要补课</p></div>
+  </div></div>
+
+<div class="page" id="routes"><div class="eb">员工怎么进来</div><h1>不开账号，也不让员工注册</h1>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="c x" style="--i:0;background:#F3F4F8;height:340px"><b>A</b><h3>批量开账号</h3><p>账号密码发不到位、忘了密码，「登录不上」最多</p></div>
+    <div class="c x" style="--i:1;background:#F3F4F8;height:340px"><b>B</b><h3>员工自己注册</h3><p>流失多、手机号填错，也不知道谁该做</p></div>
+    <div class="c pick" style="--i:2;background:#EEECFD;height:340px"><span class="tag">这样做</span><h3>名单 + 一条链接</h3><p>输手机号就认出是谁、做哪道；名单外的人照样能做</p></div>
+  </div></div>
+
+<div class="page" id="what"><div class="eb">测什么</div><h1>每人做一道岗位上的真活，按七个维度看他怎么用 AI</h1>
+  <div class="flow">
+    <div class="c" style="--i:0;background:#EEECFD"><b>做</b><h3>一道真活</h3><p>财务看利润、研发查故障、市场写方案，旁边有 AI 助手</p></div>
+    <div class="ar">→</div>
+    <div class="c" style="--i:1;background:#E2F4F0"><b>记</b><h3>怎么问、怎么核对</h3><p>每一问、每处修改、交了什么，都有记录</p></div>
+    <div class="ar">→</div>
+    <div class="c" style="--i:2;background:#FBF0DD"><b>评</b><h3>七个维度</h3><p>从问题定义到迭代判断，每个分数能展开看到原话</p></div>
+  </div></div>
+
+<div class="page" id="safe"><div class="eb">上千人一起测</div><h1>怎么保证不出事</h1>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="c" style="--i:0;background:#EEECFD;height:210px"><h3>分批开放</h3><p>按部门分批，不让所有人同一刻进来</p></div>
+    <div class="c" style="--i:1;background:#E2F4F0;height:210px"><h3>开始前自检</h3><p>浏览器、网络、能不能保存，先查好</p></div>
+    <div class="c" style="--i:2;background:#FBF0DD;height:210px"><h3>断网接着做</h3><p>换电脑输同一个手机号，回到原处</p></div>
+    <div class="c" style="--i:3;background:#FBE8EF;height:210px"><h3>交完就能走</h3><p>评估在服务器上排队，关了页面报告照样出</p></div>
+    <div class="c" style="--i:4;background:#E8F1FB;height:210px"><h3>值班看板</h3><p>卡住、超时、出错，一键加时、重做、重跑</p></div>
+    <div class="c" style="--i:5;background:#F1F0E6;height:210px"><h3>先告知再开始</h3><p>谁发起、测什么、结果给谁，勾选才开始</p></div>
+  </div></div>
+<script>if (new URLSearchParams(location.search).get('safe')) document.body.style.cssText = 'transform:translateX(5%) scale(.9);transform-origin:0 0';
+const id = new URLSearchParams(location.search).get('id') || 'three'; (document.getElementById(id) || document.getElementById('three')).classList.add('on');</script>
+</body></html>

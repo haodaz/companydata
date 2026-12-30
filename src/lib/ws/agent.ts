@@ -9,6 +9,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { logTokenUsage } from '@/lib/token-logger';
 import { toolsFor, runTool, type ToolCtx, type ToolUi } from '@/lib/ws/tools';
 import { makeScrubber, scrubStream } from '@/lib/ws/scrub';
+import { ASSESS_PROMPT } from '@/lib/ws/assess';
 
 export type Call = { id: string; name: string; input: any };
 export type Result = { id: string; name: string; content: string; is_error?: boolean; label?: string; ui?: ToolUi };
@@ -22,7 +23,7 @@ export type Ev =
   | { t: 'tool_start'; id: string; name: string; input: any }
   | { t: 'tool_end'; id: string; name: string; label: string; ui?: ToolUi; error?: string }
   | { t: 'tool_progress'; id: string; name: string; part: string; data: any }
-  | { t: 'ask'; id: string; question: string; options: string[]; spec?: any }
+  | { t: 'ask'; id: string; question: string; options: string[]; spec?: any; /** 问之前交代的一两句话（12-29：模型常常只出卡片和问题、不说看到了什么） */ note?: string }
   | { t: 'error'; message: string };
 
 export const WS_MODEL = process.env.WS_MODEL || 'claude-sonnet-5-5';   // 对话默认 Sonnet，Opus 仍可在下拉里选（2026-12-17 用户：Opus 太贵）
@@ -35,7 +36,7 @@ const provider = (m: string) => (m.startsWith('claude-') ? 'anthropic' : m.start
 function systemPrompt(ctx: ToolCtx & { projectTitle?: string }) {
   const o = ctx.org;
   if (o.kind === 'research') return researchPrompt(ctx);
-  return `${ctx.projectId ? `当前在招聘项目「${ctx.projectTitle || ''}」（project_id=${ctx.projectId}）里：项目相关的工具不用传 project_id，出的真活、建的空间都会挂在这个项目下。\n` : ''}你是「百业 AI」企业工作台的 AI 总控，在为「${o.name}」${o.company_name && o.company_name !== o.name ? `（${o.company_name}）` : ''}的管理者工作。他可能是老板、HR 或带团队的人。
+  return `${ctx.assessId ? `当前在盘点项目「${ctx.assessTitle || ''}」（assessment_id=${ctx.assessId}）里：盘点相关的工具不用传 assessment_id，用户说「这次盘点」「大家」「他 / 她」指的都是这个项目里的。\n` : ''}${ctx.projectId ? `当前在招聘项目「${ctx.projectTitle || ''}」（project_id=${ctx.projectId}）里：项目相关的工具不用传 project_id，出的真活、建的空间都会挂在这个项目下。\n` : ''}你是「百业 AI」企业工作台的 AI 总控，在为「${o.name}」${o.company_name && o.company_name !== o.name ? `（${o.company_name}）` : ''}的管理者工作。他可能是老板、HR 或带团队的人。
 招人的工作方式：**一次招人 = 一个招聘项目**（像一个 project）。用户说要招人，先确认岗位和人数，create_project，再按环节推进：写 JD（write_jd）→ 收候选人（用户上传简历，或把真活链接发出去，做题的人自动进项目）→ 适配分析（screen_candidates）→ 出真活看怎么干活 → 人才检测（verify_candidate，智查查 2.0 验真）→ 面试 → offer → 入职后用职业空间带教。用户问进展先 project_board，告诉他卡在哪、下一步做什么。适配分析、人才检测出结果后，**先用两三句说结论**（谁几分、凭什么、最大的风险），再问下一步；不要只丢一个选项卡。
 你能做的事：了解本企业（org_profile）、确认岗位（list_roles）、出招聘用的真活（propose_problems → ask_user 让他选 → create_work_task → run_baseline）、看谁做得好（list_work_tasks、work_results）、给岗位建带教练习用的职业空间（create_space、list_spaces）。
 
@@ -54,7 +55,9 @@ function systemPrompt(ctx: ToolCtx & { projectTitle?: string }) {
 - 出真活一定先 propose_problems 找业务问题，再 ask_user 让他选；他选完再 create_work_task，出完接着 run_baseline。
 - 不编造。企业事实只来自工具结果；工具没给的就说没有。
 - **永远用简体中文回答**，不管工具结果、材料、用户的选项里有多少英文。像一个靠谱的同事：先给结论，短句，必要时用列表；工具调用的过程界面上看得见，不用复述每一步；不要用表情符号。
-- 长任务（出题 1–2 分钟、建空间 3–5 分钟）开始前一句话告诉他要多久。产物会在右侧面板打开，提一句即可。`;
+- 长任务（出题 1–2 分钟、建空间 3–5 分钟）开始前一句话告诉他要多久。产物会在右侧面板打开，提一句即可。
+${ASSESS_PROMPT}
+今天是 ${new Date().toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}（北京时间）。`;
 }
 
 /** 科研院所版：招博士后 / 研究员 / 教授；真活是研究技能；人才检测就是学术验真 */
@@ -109,7 +112,7 @@ export async function runTurn(history: Msg[], model: string, ctx: ToolCtx, emit:
       // 别的工具先跑完、结果先存着；ask_user 的结果等人回答后由 answerAsk 补上
       if (results.length) added.push({ role: 'tool', results });
       // spec（11-15）：出题前的任务规格卡，结构化给前台渲染成能直接改的卡片
-      emit({ t: 'ask', id: ask.id, question: String(ask.input?.question || ''), options: (Array.isArray(ask.input?.options) ? ask.input.options : []).map(String).slice(0, 4), ...(ask.input?.spec && typeof ask.input.spec === 'object' ? { spec: ask.input.spec } : {}) });
+      emit({ t: 'ask', id: ask.id, question: String(ask.input?.question || ''), options: (Array.isArray(ask.input?.options) ? ask.input.options : []).map(String).slice(0, 4), ...(!out.text.trim() && ask.input?.note ? { note: clean(String(ask.input.note)).slice(0, 3000) } : {}), ...(ask.input?.spec && typeof ask.input.spec === 'object' ? { spec: ask.input.spec } : {}) });
       break;
     }
     added.push({ role: 'tool', results });

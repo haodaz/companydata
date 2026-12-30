@@ -8,6 +8,7 @@ import { Skel } from '@/components/ws/Skel';
 import React, { useEffect, useState } from 'react';
 import { WorkTaskDetail } from '@/components/work/WorkTaskDetail';
 import { CandidateArt, ProjectArt } from '@/components/ws/Project';
+import { AssessArt, StaffArt } from '@/components/ws/Assess';
 
 export type Art =
   | { kind: 'work'; id: string; token: string; owner_key: string; title: string; role?: string }
@@ -16,14 +17,16 @@ export type Art =
   | { kind: 'space'; id: string; title: string }
   | { kind: 'company'; title: string }
   | { kind: 'project'; id: string; title: string; tab?: string }
-  | { kind: 'candidate'; id: string; project_id: string; title: string };
+  | { kind: 'candidate'; id: string; project_id: string; title: string }
+  | { kind: 'assess'; id: string; token: string; owner_key: string; title: string; tab?: string }   // 盘点项目（12-29）
+  | { kind: 'staff'; token: string; owner_key: string; sid: string; title: string; assess_id?: string };   // 一个员工的盘点报告
 
-export const artKey = (a: Art) => (a.kind === 'space_build' ? a.buildId : a.kind === 'space' ? a.id : a.kind === 'company' ? 'company' : a.kind === 'project' ? `project:${a.id}` : a.kind === 'candidate' ? `cand:${a.id}` : `${a.kind}:${a.token}`);
+export const artKey = (a: Art) => (a.kind === 'space_build' ? a.buildId : a.kind === 'space' ? a.id : a.kind === 'company' ? 'company' : a.kind === 'project' ? `project:${a.id}` : a.kind === 'candidate' ? `cand:${a.id}` : a.kind === 'staff' ? `staff:${a.sid}` : a.kind === 'assess' ? `assess:${a.id}:${a.tab || ''}` : `${a.kind}:${a.token}`);
 const started = new Set<string>();
 
 export function ArtifactPanel({ art, onClose, onSpaceDone, openArt, onResize }: { art: Art; onClose: () => void; onSpaceDone?: (buildId: string, id: string) => void; openArt?: (a: Art) => void; onResize?: (w: number) => void }) {
-  const open = art.kind === 'work' || art.kind === 'results' ? `/work/${art.token}/owner?k=${encodeURIComponent(art.owner_key)}` : art.kind === 'space' ? `/lab/${art.id}` : null;
-  const label = art.kind === 'work' ? '真活' : art.kind === 'results' ? '作答与报告' : art.kind === 'company' ? '档案 · 让 AI 更懂你们' : art.kind === 'project' ? '招聘项目' : art.kind === 'candidate' ? '候选人' : '职业空间';
+  const open = art.kind === 'work' || art.kind === 'results' ? `/work/${art.token}/owner?k=${encodeURIComponent(art.owner_key)}` : art.kind === 'space' ? `/lab/${art.id}` : art.kind === 'assess' && art.tab === 'report' ? `/work/p/${art.token}/report?k=${encodeURIComponent(art.owner_key)}` : null;
+  const label = art.kind === 'work' ? '真活' : art.kind === 'results' ? '作答与报告' : art.kind === 'company' ? '档案 · 让 AI 更懂你们' : art.kind === 'project' ? '招聘项目' : art.kind === 'candidate' ? '候选人' : art.kind === 'assess' ? '盘点项目' : art.kind === 'staff' ? '员工报告' : '职业空间';
   return (
     <aside className="ws-art">
       {onResize && <div className="ws-art-grip" title="拖动调宽" onPointerDown={e => { e.preventDefault(); const move = (ev: PointerEvent) => onResize(Math.max(380, Math.min(window.innerWidth - 560, window.innerWidth - ev.clientX))); const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.style.cursor = ''; }; document.body.style.cursor = 'col-resize'; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); }} />}
@@ -40,6 +43,8 @@ export function ArtifactPanel({ art, onClose, onSpaceDone, openArt, onResize }: 
         {art.kind === 'company' && <CompanyArt />}
         {art.kind === 'project' && <ProjectArt id={art.id} tab={art.tab} openArt={a => openArt?.(a)} />}
         {art.kind === 'candidate' && <CandidateArt id={art.id} openArt={a => openArt?.(a)} />}
+        {art.kind === 'assess' && <AssessArt art={art} openArt={a => openArt?.(a)} />}
+        {art.kind === 'staff' && <StaffArt art={art} />}
         {art.kind === 'space' && <iframe src={`/lab/${art.id}`} className="ws-frame" title={art.title} />}
       </div>
     </aside>

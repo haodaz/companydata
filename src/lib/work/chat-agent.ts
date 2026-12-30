@@ -80,7 +80,7 @@ export function minutesFromText(x: string) {
 /** 出任务时可以关掉到点自动交卷（2026-11-09） */
 const withDelivery = (row: any, body: { auto_submit?: boolean; time_mode?: any; open_until?: any; resubmit?: any; show_rank?: any; public_board?: any; scale?: any }) => ({ ...row, task: withOpenRules(withAutoSubmit(row.task, body.auto_submit ?? DEFAULT_AUTO_SUBMIT), body) });
 
-export async function createWorkTask(user: { email: string; role: string }, body: { /** 分段回传（11-15）：出任务时写完一块交一块 */ onPart?: (key: string, value: any) => void; /** 任务语言（11-10）：en = 候选人看到的任务书和作答界面都是英文 */ lang?: 'zh' | 'en'; /** 出任务风格（11-10）：deep 升维解读、steps 给候选人拆推进步骤；不传 = 都不（照出任务的人自己的参考资料出时默认分步） */ deep?: boolean; steps?: boolean; /** 材料给多少提示（11-13）：不传 = lean 只给事实 */ hints?: 'lean' | 'rich'; auto_submit?: boolean; time_mode?: string; open_until?: string; resubmit?: number; show_rank?: boolean; public_board?: boolean; scale?: string; time_minutes?: number; modules?: string[]; company: string; company_id?: number | string | null; intro?: string; role: string; env?: string; focus?: string; model?: string; sample_id?: string; sample_mode?: 'reskin' | 'inspire'; attachments?: Attachment[]; verbatim?: string; showcase_id?: string; showcase_use?: 'base' | 'ref' }) {
+export async function createWorkTask(user: { email: string; role: string }, body: { /** 分段回传（11-15）：出任务时写完一块交一块 */ onPart?: (key: string, value: any) => void; /** 任务语言（11-10）：en = 候选人看到的任务书和作答界面都是英文 */ lang?: 'zh' | 'en'; /** 出任务风格（11-10）：deep 升维解读、steps 给候选人拆推进步骤；不传 = 都不（照出任务的人自己的参考资料出时默认分步） */ deep?: boolean; steps?: boolean; /** 材料给多少提示（11-13）：不传 = lean 只给事实 */ hints?: 'lean' | 'rich'; auto_submit?: boolean; time_mode?: string; open_until?: string; resubmit?: number; show_rank?: boolean; public_board?: boolean; scale?: string; time_minutes?: number; modules?: string[]; company: string; company_id?: number | string | null; intro?: string; /** 演示 / 测评项目用的虚构企业（12-29）：介绍只当出题背景，不按单入企业库、不进题目资产库 */ no_entity?: boolean; role: string; env?: string; focus?: string; model?: string; sample_id?: string; sample_mode?: 'reskin' | 'inspire'; attachments?: Attachment[]; verbatim?: string; showcase_id?: string; showcase_use?: 'base' | 'ref' }) {
   const company = String(body.company || '').trim(), role = String(body.role || '').trim();
   const atts: Attachment[] = await fillAttachText((body.attachments || []).filter(a => a && a.url && a.name).slice(0, 10).map(a => ({ url: String(a.url), name: String(a.name).slice(0, 80), mime: a.mime, size: a.size, text: a.text ? String(a.text).slice(0, 20000) : '', image: !!a.image })));
   // 原题直发：不改写题面，只整理结构；企业 / 岗位可不填
@@ -103,7 +103,7 @@ export async function createWorkTask(user: { email: string; role: string }, body
   if (!company || !roleUse) throw new Error('企业和岗位都要填');
   const ctx = await gatherContext(body.company_id ? String(body.company_id) : company, roleUse, { intro: body.company_id ? undefined : String(body.intro || '').slice(0, 6000) });
   // 库里没有、出题人贴了介绍的企业：按单入库（来源「真活出题」、待审核），题目挂上这家的 id
-  if (!ctx.company?.id && ctx.company && String(body.intro || '').trim().length >= 20) {
+  if (!body.no_entity && !ctx.company?.id && ctx.company && String(body.intro || '').trim().length >= 20) {
     const cid = await ensureWorkCompany(ctx.company.name || company, ctx.company, user.email);
     if (cid) { ctx.company = { ...ctx.company, id: cid }; ctx.notes.push(`「${ctx.company.name || company}」已按出任务的人的介绍新建进企业库（待审核，编号 ${cid}）`); }
   }
@@ -138,7 +138,7 @@ export async function createWorkTask(user: { email: string; role: string }, body
   const row = { share_token, owner_key, owner: { name: user.email, contact: user.email }, status: 'ready', company_id: ctx.company?.id ?? null, company_name: ctx.company?.name || company, role: roleUse, context: ctx, problem: task.problem, task: { ...task.task, env: task.env }, materials: task.materials, rubric: task.rubric, model, created_by: user.email };
   const { data, error } = await db.from('work_tasks').insert(withDelivery(row, body)).select('id, share_token').single();
   if (error) throw new Error(error.message);
-  bankTask(data.id).catch(() => {});   // 沉淀进题目资产库
+  if (!body.no_entity) bankTask(data.id).catch(() => {});   // 沉淀进题目资产库
   return { id: data.id as string, share_token: data.share_token as string, owner_key, title: task.task.title, env: task.env.type, notes: ctx.notes, task, company_name: row.company_name };
 }
 

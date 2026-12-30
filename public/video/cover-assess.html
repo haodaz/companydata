@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>员工 AI 能力盘点 · 封面</title>
+<!-- 《员工 AI 能力盘点》短片封面（12-29）：实景底图（Gemini 生成，虚构人物）+ 两行标题。第一帧就是成品，不淡入；底图极慢推近。?end=1 是片尾版。 -->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#efe9df;font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;color:#1c1b22}
+  .bg{position:absolute;inset:0;background:url(/video/assess/cover.jpg) center/cover;transform-origin:68% 55%;animation:kb 9s linear both}
+  @keyframes kb{from{transform:scale(1)}to{transform:scale(1.045)}}
+  /* 墙面本来就是干净的米白：左上只压一层很淡的白，让字更稳，不盖住人 */
+  .veil{position:absolute;inset:0;background:radial-gradient(62% 58% at 26% 22%,rgba(250,246,238,.82) 0%,rgba(250,246,238,.55) 55%,rgba(250,246,238,0) 100%)}
+  .t{position:absolute;left:7.2%;top:8.5%}
+  .eb{display:flex;align-items:center;gap:14px;font-size:1.55vw;font-weight:700;letter-spacing:.1em;color:#4c43c9}
+  .eb i{display:block;width:2.6vw;height:3px;background:#4c43c9;border-radius:2px}
+  h1{margin:1.3vw 0 0;font-size:5.7vw;line-height:1.15;font-weight:800;letter-spacing:.01em}
+  h1 b{display:block;color:#4c43c9;font-weight:800}
+  .s{margin-top:1.5vw;font-size:1.7vw;color:#4b4a57;display:flex;gap:1.6vw;align-items:center}
+  .s span{display:flex;align-items:center;gap:.6vw}
+  .s span::before{content:"";width:.55vw;height:.55vw;border-radius:50%;background:#4c43c9;display:block}
+  .foot{position:absolute;left:7.2%;bottom:6%;font-size:1.15vw;letter-spacing:.2em;color:rgba(255,255,255,.92);text-shadow:0 1px 10px rgba(0,0,0,.45)}
+</style></head>
+<body>
+<div class="bg"></div><div class="veil"></div>
+<div class="t">
+  <div class="eb"><i></i><span id="eb">百业 AI 企业版 · 员工 AI 能力盘点</span></div>
+  <h1><span id="a">看清每个员工</span><b id="b">用 AI 干活的真本事</b></h1>
+  <div class="s" id="s"><span>一条链接</span><span>一把尺子</span><span>一份报告</span></div>
+</div>
+<div class="foot">平方智能 · 百业 AI</div>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('a')) a.textContent = q.get('a'); if (q.get('b')) b.textContent = q.get('b');
+if (q.get('end')) { a.textContent = '全公司谁会用 AI 干活'; b.textContent = '一次盘清'; document.querySelector('.foot').textContent = '平方智能 · 百业 AI　｜　示例企业 · 虚构人物 · 示例数据'; }
+</script>
+</body></html>

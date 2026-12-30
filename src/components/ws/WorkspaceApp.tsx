@@ -13,17 +13,20 @@ import { ArtifactPanel, artKey, type Art } from '@/components/ws/Artifact';
 import { MODEL_OPTIONS } from '@/lib/model-options';
 import { Setup } from '@/components/ws/Setup';
 import { ProjectPage, STAGE_LABEL } from '@/components/ws/Project';
+import { AssessPage, FamiliesCard, ReadyCard, ScheduleCard, type AssessRef } from '@/components/ws/Assess';
 
 type Org = { id: string; name: string; company_id: number | null; company_name: string | null; role: string; setup_step?: string; kind?: 'company' | 'research' };
 type Item =
   | { k: 'user'; text: string }
   | { k: 'text'; text: string }
   | { k: 'tool'; id: string; name: string; input: any; label?: string; ui?: any; error?: string; running: boolean; t0: number }
-  | { k: 'ask'; id: string; question: string; options: string[]; answered?: string }
+  | { k: 'ask'; id: string; question: string; options: string[]; answered?: string; note?: string }
   | { k: 'error'; text: string };
-type View = 'chat' | 'roles' | 'work' | 'spaces' | 'people' | 'setup' | 'project';
+/** 只在对话里显示、不在右边打开的卡片：候选业务问题、岗位族初稿、现成测评候选 */
+const INLINE_UI = new Set(['problems', 'families', 'ready', 'schedule']);
+type View = 'chat' | 'roles' | 'work' | 'spaces' | 'people' | 'setup' | 'project' | 'assess';
 
-const TOOL_RUNNING: Record<string, string> = { add_candidate: '读简历、加进候选人', org_profile: '读企业画像', list_roles: '查本企业岗位', propose_problems: '从企业动态和岗位职责里找业务问题', create_work_task: '出真活：任务书、材料包、评分标准（1–2 分钟）', run_baseline: 'AI 先做一遍当基线（约 1 分钟）', list_work_tasks: '列本企业的真活', work_results: '看作答和报告', create_space: '准备建职业空间', list_spaces: '列本企业的职业空间' };
+const TOOL_RUNNING: Record<string, string> = { upload_roster: '读员工名单', list_assessments: '查盘点项目', create_assessment: '开盘点项目', read_roster: '读名单', find_ready_assessments: '在写好的测评里找', propose_assessments: '挑几份摆出来', use_assessment: '选定这份测评、换成本企业背景', propose_families: '试分岗位族', set_families: '存岗位族、把人分进去', create_family_tasks: '新出任务（两三分钟）', revise_family_task: '按意见微调测评', propose_schedule: '排一下分批', set_schedule: '定限时和分批', open_assessment: '开放盘点', assessment_progress: '看进度', manage_answer: '处理这个人的作答', assessment_insights: '看整体情况', write_assessment_report: '写盘点报告总评', find_staff: '按条件找人', read_staff: '读这个人的报告', compare_staff: '把几个人并排比', add_candidate: '读简历、加进候选人', org_profile: '读企业画像', list_roles: '查本企业岗位', propose_problems: '从企业动态和岗位职责里找业务问题', create_work_task: '出真活：任务书、材料包、评分标准（1–2 分钟）', run_baseline: 'AI 先做一遍当基线（约 1 分钟）', list_work_tasks: '列本企业的真活', work_results: '看作答和报告', create_space: '准备建职业空间', list_spaces: '列本企业的职业空间' };
 const CHAT_MODELS = MODEL_OPTIONS.filter(m => /^(claude-|gpt-|gemini-|qwen)/.test(m.id));
 const DEFAULT_MODEL = 'qwen3.7-plus';   // 对话默认千问（2026-10-28 用户：国内用；用户可自己换。后台出题 / 评分的模型另算，见 lib/work/generator.ts）
 const SUGGEST_R = [
@@ -33,6 +36,7 @@ const SUGGEST_R = [
   { t: '了解我们机构', d: '看平方数据里本机构的研究方向、平台和成果', p: '平方数据里我们机构现在是什么样？' },
 ];
 const SUGGEST = [
+  { t: '做一次 AI 能力盘点', d: '让员工各做一道岗位上的真活，看清全公司谁会用 AI 干活', p: '我想看看全公司员工现在用 AI 干活的水平，帮我做一次盘点' },
   { t: '出一道真活', d: '给一个在招岗位出一道此刻真实的业务题，看候选人怎么干', p: '帮我给一个岗位出一道真活' },
   { t: '建一个职业空间', d: '给岗位建数字职人和一天的练习，新人带教用', p: '帮我给一个岗位建职业空间，给新人练手' },
   { t: '看谁做得好', d: '汇总真活的作答，对比候选人，给录用建议', p: '最近的真活谁做得最好？帮我对比一下' },
@@ -51,7 +55,13 @@ function patchFetch(edition: Edition) {
   const orig = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (/^\/api\/ws\/|\/api\/ws\//.test(url)) { const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined)); h.set('x-ws-edition', edition); return orig(input, { ...init, headers: h }); }
+    if (/^\/api\/ws\/|\/api\/ws\//.test(url)) {
+      const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined)); h.set('x-ws-edition', edition);
+      // 平台管理员看别家机构（演示企业）：页面地址带 ?org=，接口请求跟着带（12-29）
+      const org = new URLSearchParams(location.search).get('org');
+      if (org && typeof input === 'string' && !/[?&]org=/.test(url)) return orig(url + (url.includes('?') ? '&' : '?') + 'org=' + encodeURIComponent(org), { ...init, headers: h });
+      return orig(input, { ...init, headers: h });
+    }
     return orig(input, init);
   };
 }
@@ -70,6 +80,10 @@ function Inner({ edition }: { edition: Edition }) {
   const [projects, setProjects] = useState<any[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);   // 正在看的项目页
   const [chatProject, setChatProject] = useState<string | null>(null);   // 当前对话挂在哪个项目
+  const [assessments, setAssessments] = useState<AssessRef[]>([]);   // 本企业的盘点项目（12-29）
+  const [assessId, setAssessId] = useState<string | null>(null);   // 正在看的盘点项目页
+  const [chatAssess, setChatAssess] = useState<string | null>(null);   // 当前对话挂在哪个盘点项目
+  const chatAssessRef = useRef<string | null>(null); chatAssessRef.current = chatAssess;
   const [threadId, setThreadId] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
@@ -90,7 +104,7 @@ function Inner({ edition }: { edition: Edition }) {
     const j = await r.json(); if (!j.ok) { setBootErr(j.error); setOrg(null); return; }
     setUser(j.user); setOrg(j.org);
   }, []);
-  const loadThreads = useCallback(async () => { const j = await (await fetch('/api/ws/threads')).json(); if (j.ok) setThreads(j.threads); const k = await (await fetch('/api/ws/projects')).json().catch(() => ({})); if (k.ok) setProjects(k.projects); }, []);
+  const loadThreads = useCallback(async () => { const j = await (await fetch('/api/ws/threads')).json(); if (j.ok) setThreads(j.threads); const k = await (await fetch('/api/ws/projects')).json().catch(() => ({})); if (k.ok) setProjects(k.projects); const a = await (await fetch('/api/ws/assess')).json().catch(() => ({})); if (a.ok) setAssessments(a.assessments); }, []);
   useEffect(() => { loadOrg(); }, [loadOrg]);
   useEffect(() => { if (org) loadThreads(); }, [org, loadThreads]);
   // 新企业（设置还没走完）：一进来 AI 就开口，边聊边配，右边企业档案跟着长
@@ -101,11 +115,14 @@ function Inner({ edition }: { edition: Edition }) {
     abortRef.current?.abort(); setBusy(false); setView('chat'); setThreadId(id); setItems([]); setArt(null);
     const j = await (await fetch(`/api/ws/threads/${id}`)).json(); if (!j.ok) return;
     setChatProject(j.thread.project_id || null);
+    setChatAssess((Array.isArray(j.thread.artifacts) ? j.thread.artifacts : []).find((x: any) => x?.kind === 'assess')?.id || null);
     setItems(fromHistory(j.thread.messages || []));
-    const lastArt = [...(j.thread.messages || [])].reverse().flatMap((m: any) => (m.role === 'tool' ? [...m.results].reverse() : [])).find((r: any) => r.ui && r.ui.kind !== 'problems');
+    const lastArt = [...(j.thread.messages || [])].reverse().flatMap((m: any) => (m.role === 'tool' ? [...m.results].reverse() : [])).find((r: any) => r.ui && !INLINE_UI.has(r.ui.kind));
     if (lastArt) setArt(lastArt.ui);
   };
-  const newChat = (inProject: string | null = null) => { abortRef.current?.abort(); setBusy(false); setView('chat'); setThreadId(null); setItems([]); setArt(null); setChatProject(inProject); };
+  const newChat = (inProject: string | null = null, inAssess: string | null = null) => { abortRef.current?.abort(); setBusy(false); setView('chat'); setThreadId(null); setItems([]); setArt(null); setChatProject(inProject); setChatAssess(inAssess); chatAssessRef.current = inAssess; };
+  // 在盘点项目里问一句：开一个挂在这个盘点下的新对话
+  const askInAssess = (aid: string, text: string) => { newChat(null, aid); setTimeout(() => sendRef.current?.(text, null), 0); };
   // 在项目里问一句：开一个挂在这个项目下的新对话
   const askInProject = (pid: string, text: string) => { newChat(pid); setTimeout(() => sendRef.current?.(text, pid), 0); };
   const sendRef = useRef<((t: string, pid?: string | null) => void) | null>(null);
@@ -116,7 +133,7 @@ function Inner({ edition }: { edition: Edition }) {
     setItems(it => [...it.map(x => (x.k === 'ask' && !x.answered ? { ...x, answered: t } : x)), { k: 'user', text: t }]);
     const ac = new AbortController(); abortRef.current = ac;
     try {
-      const res = await fetch('/api/ws/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thread_id: threadId, text: t, model, project_id: pid }), signal: ac.signal });
+      const res = await fetch('/api/ws/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ thread_id: threadId, text: t, model, project_id: pid, assess_id: chatAssessRef.current || undefined }), signal: ac.signal });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); setItems(it => [...it, { k: 'error', text: j.error || `出错了（${res.status}）` }]); return; }
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
       for (;;) {
@@ -131,8 +148,8 @@ function Inner({ edition }: { edition: Edition }) {
     if (e.t === 'thread') { setThreadId(e.id); loadThreads(); return; }
     if (e.t === 'text') setItems(it => { const last = it[it.length - 1]; return last?.k === 'text' ? [...it.slice(0, -1), { k: 'text', text: last.text + e.delta }] : [...it, { k: 'text', text: e.delta }]; });
     else if (e.t === 'tool_start') setItems(it => [...it, { k: 'tool', id: e.id, name: e.name, input: e.input, running: true, t0: Date.now() }]);
-    else if (e.t === 'tool_end') { setItems(it => it.map(x => (x.k === 'tool' && x.id === e.id ? { ...x, running: false, label: e.label, ui: e.ui, error: e.error } : x))); if (e.ui && e.ui.kind !== 'problems') setArt({ ...e.ui, _n: Date.now() }); }
-    else if (e.t === 'ask') setItems(it => [...it, { k: 'ask', id: e.id, question: e.question, options: e.options }]);
+    else if (e.t === 'tool_end') { setItems(it => it.map(x => (x.k === 'tool' && x.id === e.id ? { ...x, running: false, label: e.label, ui: e.ui, error: e.error } : x))); if (e.ui && !INLINE_UI.has(e.ui.kind)) setArt({ ...e.ui, _n: Date.now() }); if (e.ui?.kind === 'assess') { setChatAssess(e.ui.id); chatAssessRef.current = e.ui.id; } }
+    else if (e.t === 'ask') setItems(it => [...it, { k: 'ask', id: e.id, question: e.question, options: e.options, note: e.note }]);
     else if (e.t === 'error') setItems(it => [...it, { k: 'error', text: e.message }]);
   };
   const stop = () => { abortRef.current?.abort(); };
@@ -150,6 +167,18 @@ function Inner({ edition }: { edition: Edition }) {
     loadThreads();
     if (names.length) setTimeout(() => sendRef.current?.(`我上传了 ${names.join('、')} 的简历，帮我做一下适配分析`, pid), 200);
   };
+  // 对话里拖进员工名单（Excel / CSV）：先导入盘点项目（没有就开一个），再让 AI 接着读名单、分岗位族（12-29）
+  const uploadRoster = async (f: File) => {
+    const id = `roster-${Date.now()}`;
+    setView('chat'); setItems(it => [...it, { k: 'tool', id, name: 'upload_roster', input: { file: f.name }, running: true, t0: Date.now() }]);
+    const fd = new FormData(); fd.append('file', f); if (chatAssessRef.current) fd.append('assess_id', chatAssessRef.current);
+    const j = await (await fetch('/api/ws/assess', { method: 'POST', body: fd })).json().catch(() => ({ ok: false, error: '网络错误' }));
+    setItems(it => it.map(x => (x.k === 'tool' && x.id === id ? { ...x, running: false, label: j.ok ? `读了「${f.name}」：导入 ${j.imported} 人${j.issues?.length ? `，${j.issues.length} 行有问题没导入` : ''}` : `「${f.name}」没读成`, error: j.ok ? undefined : j.error, ui: j.ok ? { kind: 'assess', ...j.assessment, tab: 'roster' } : undefined } : x)));
+    if (!j.ok) return;
+    setChatAssess(j.assessment.id); chatAssessRef.current = j.assessment.id; setArt({ kind: 'assess', ...j.assessment, tab: 'roster', _n: Date.now() } as any); loadThreads();
+    setTimeout(() => sendRef.current?.(`我上传了员工名单「${f.name}」（${j.imported} 人），帮我看看，接着往下做`, null), 200);
+  };
+  const onFiles = (fs: File[]) => { const roster = fs.find(f => /\.(xlsx|xls|csv)$/i.test(f.name)); if (roster) { uploadRoster(roster); return; } if (chatProject) uploadResumes(chatProject, fs); };
   // 快捷键：⌘K / Ctrl+K 搜索，Esc 关面板（输入框里按 Esc 不关）
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -167,15 +196,16 @@ function Inner({ edition }: { edition: Edition }) {
       <div className={`ws-root${art ? ' with-art' : ''}${side ? '' : ' no-side'}`} style={artW ? ({ ['--art-w' as string]: `${artW}px` } as React.CSSProperties) : undefined}>
         {drawer && <div className="ws-scrim" onClick={() => setDrawer(false)} />}
         <div className={`ws-side-wrap${drawer ? ' open' : ''}`} onClick={e => { if ((e.target as HTMLElement).closest('button')) setDrawer(false); }}>
-        <Sidebar reload={loadThreads} openPalette={() => setPalette(true)} org={org} user={user} view={view} setView={v => { setView(v); if (v !== 'chat') setArt(null); }} threads={threads} threadId={threadId} openThread={openThread} newChat={() => newChat(null)} onHide={() => setSide(false)} projects={projects} projectId={view === 'project' ? projectId : chatProject} openProject={id => { setProjectId(id); setView('project'); setArt(null); }} newProject={() => { newChat(null); setTimeout(() => sendRef.current?.(org.kind === 'research' ? '我要引进一位研究人员，帮我开一个项目' : '我要招人，帮我开一个招聘项目', null), 0); }} />
+        <Sidebar reload={loadThreads} openPalette={() => setPalette(true)} org={org} user={user} view={view} setView={v => { setView(v); if (v !== 'chat') setArt(null); }} threads={threads} threadId={threadId} openThread={openThread} newChat={() => newChat(null)} onHide={() => setSide(false)} projects={projects} projectId={view === 'project' ? projectId : chatProject} assessments={assessments} assessId={view === 'assess' ? assessId : chatAssess} openAssess={id => { setAssessId(id); setView('assess'); setArt(null); }} newAssess={() => { newChat(null); setTimeout(() => sendRef.current?.('我想看看全公司员工现在用 AI 干活的水平，帮我做一次盘点', null), 0); }} openProject={id => { setProjectId(id); setView('project'); setArt(null); }} newProject={() => { newChat(null); setTimeout(() => sendRef.current?.(org.kind === 'research' ? '我要引进一位研究人员，帮我开一个项目' : '我要招人，帮我开一个招聘项目', null), 0); }} />
         </div>
         <main className="ws-main">
           {!side && <button className="ws-ghost ws-showside" onClick={() => setSide(true)} aria-label="展开侧栏">☰</button>}
           <button className="ws-ghost ws-burger" onClick={() => setDrawer(true)} aria-label="打开菜单">☰</button>
           {view === 'chat'
-            ? <Chat onFiles={chatProject ? fs => uploadResumes(chatProject, fs) : undefined} project={projects.find(x => x.id === chatProject)} openProject={() => { if (chatProject) { setProjectId(chatProject); setView('project'); } }} org={org} items={items} busy={busy} send={send} stop={stop} model={model} setModel={m => { setModel(m); try { localStorage.setItem('ws:model', m); } catch {} }} openArt={setArt} activeArt={art ? artKey(art) : ''} />
+            ? <Chat onFiles={org.kind === 'research' ? (chatProject ? fs => uploadResumes(chatProject, fs) : undefined) : onFiles} resumes={!!chatProject} project={projects.find(x => x.id === chatProject)} assess={assessments.find(x => x.id === chatAssess)} openAssess={() => { if (chatAssess) { setAssessId(chatAssess); setView('assess'); setArt(null); } }} openProject={() => { if (chatProject) { setProjectId(chatProject); setView('project'); } }} org={org} items={items} busy={busy} send={send} stop={stop} model={model} setModel={m => { setModel(m); try { localStorage.setItem('ws:model', m); } catch {} }} openArt={setArt} activeArt={art ? artKey(art) : ''} />
             : view === 'setup' ? <SetupPage />
             : view === 'project' && projectId ? <ProjectPage id={projectId} openArt={setArt} ask={t => askInProject(projectId, t)} openThread={openThread} />
+            : view === 'assess' && assessments.find(x => x.id === assessId) ? <AssessPage key={assessId} a={assessments.find(x => x.id === assessId)!} openArt={setArt} ask={t => askInAssess(assessId!, t)} />
             : <Lists view={view} org={org} openArt={setArt} ask={p => { newChat(); setTimeout(() => send(p), 0); }} />}
         </main>
         {art && <ArtifactPanel key={artKey(art) + ((art as any)._n || '')} art={art} onClose={() => setArt(null)} openArt={setArt} onResize={resizeArt} />}
@@ -196,7 +226,7 @@ function fromHistory(ms: any[]): Item[] {
       if (m.text) out.push({ k: 'text', text: m.text });
       for (const c of m.calls || []) {
         const r = res.get(c.id);
-        if (c.name === 'ask_user') { const a = r ? (() => { try { return JSON.parse(r.content).answer; } catch { return '已回答'; } })() : undefined; out.push({ k: 'ask', id: c.id, question: c.input?.question || '', options: c.input?.options || [], answered: a }); if (a) out.push({ k: 'user', text: a }); }
+        if (c.name === 'ask_user') { const a = r ? (() => { try { return JSON.parse(r.content).answer; } catch { return '已回答'; } })() : undefined; out.push({ k: 'ask', id: c.id, question: c.input?.question || '', options: c.input?.options || [], answered: a, note: !m.text && c.input?.note ? String(c.input.note) : undefined }); if (a) out.push({ k: 'user', text: a }); }
         else out.push({ k: 'tool', id: c.id, name: c.name, input: c.input, label: r?.label, ui: r?.ui, error: r?.is_error ? (() => { try { return JSON.parse(r.content).error; } catch { return '出错了'; } })() : undefined, running: false, t0: 0 });
       }
     }
@@ -226,7 +256,7 @@ function Recent({ t, on, open, changed }: { t: any; on: boolean; open: () => voi
   );
 }
 
-function Sidebar({ org, user, view, setView, threads, threadId, openThread, newChat, onHide, projects, projectId, openProject, newProject, reload, openPalette }: { org: Org; user: any; view: View; setView: (v: View) => void; threads: any[]; threadId: string | null; openThread: (id: string) => void; newChat: () => void; onHide: () => void; projects: any[]; projectId: string | null; openProject: (id: string) => void; newProject: () => void; reload: () => void; openPalette: () => void }) {
+function Sidebar({ org, user, view, setView, threads, threadId, openThread, newChat, onHide, projects, projectId, openProject, newProject, reload, openPalette, assessments, assessId, openAssess, newAssess }: { assessments: AssessRef[]; assessId: string | null; openAssess: (id: string) => void; newAssess: () => void; org: Org; user: any; view: View; setView: (v: View) => void; threads: any[]; threadId: string | null; openThread: (id: string) => void; newChat: () => void; onHide: () => void; projects: any[]; projectId: string | null; openProject: (id: string) => void; newProject: () => void; reload: () => void; openPalette: () => void }) {
   const NAV: [View, string, string][] = [['chat', '对话', 'M4 5h16v11H8l-4 4z'], ['roles', '岗位', 'M4 7h16v12H4zM9 7V5h6v2'], ['work', '真活', 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5'], ['spaces', '职业空间', 'M12 3l8 4.5v9L12 21l-8-4.5v-9z'], ['people', '候选人', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 1 0 0-5M21 19c0-2-1.5-3.5-4-4'], ['setup', '企业设置', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z']];
   return (
     <nav className="ws-side">
@@ -241,6 +271,10 @@ function Sidebar({ org, user, view, setView, threads, threadId, openThread, newC
       {NAV.map(([v, t, d]) => <button key={v} className={`ws-nav${view === v ? ' on' : ''}`} onClick={() => (v === 'chat' ? newChat() : setView(v))}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>{org.kind === 'research' && v === 'setup' ? '机构设置' : t}</button>)}
       <div className="ws-sec" style={{ display: 'flex', alignItems: 'center' }}>{org.kind === 'research' ? '引进项目' : '招聘项目'}<button className="ws-ghost" style={{ marginLeft: 'auto', padding: '0 6px', fontSize: 15 }} title="开一个招聘项目" onClick={newProject}>＋</button></div>
       {projects.length ? projects.slice(0, 8).map(p => <button key={p.id} className={`ws-proj${p.id === projectId ? ' on' : ''}`} onClick={() => openProject(p.id)} title={p.title}><span className="ws-proj-ico">{(p.role_title || p.title).slice(0, 1)}</span><span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>{p.candidates ? <span className="ws-muted" style={{ fontSize: 11.5 }}>{p.candidates}</span> : null}</button>) : <div className="ws-muted" style={{ padding: '2px 10px 4px', fontSize: 12.5 }}>{org.kind === 'research' ? '一次引进就是一个项目' : '一次招人就是一个项目'}</div>}
+      {org.kind !== 'research' && <>
+        <div className="ws-sec" style={{ display: 'flex', alignItems: 'center' }}>盘点项目<button className="ws-ghost" style={{ marginLeft: 'auto', padding: '0 6px', fontSize: 15 }} title="做一次员工 AI 能力盘点" onClick={newAssess}>＋</button></div>
+        {assessments.length ? assessments.slice(0, 6).map(a => <button key={a.id} className={`ws-proj${a.id === assessId ? ' on' : ''}`} onClick={() => openAssess(a.id)} title={a.title}><span className="ws-proj-ico">盘</span><span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</span>{a.roster ? <span className="ws-muted" style={{ fontSize: 11.5 }}>{a.roster}</span> : null}</button>) : <div className="ws-muted" style={{ padding: '2px 10px 4px', fontSize: 12.5 }}>看清员工用 AI 的水平，点 ＋</div>}
+      </>}
       <div className="ws-recents">
         {threads.length ? groupByDay(threads).map(([g, ts]) => <div key={g}><div className="ws-sec">{g}</div>{ts.map(t => <Recent key={t.id} t={t} on={t.id === threadId && view === 'chat'} open={() => openThread(t.id)} changed={reload} />)}</div>) : <><div className="ws-sec">最近</div><div className="ws-muted" style={{ padding: '4px 10px', fontSize: 12.5 }}>还没有对话</div></>}
       </div>
@@ -252,7 +286,7 @@ function Sidebar({ org, user, view, setView, threads, threadId, openThread, newC
   );
 }
 
-function Chat({ project, openProject, org, items, busy, send, stop, model, setModel, openArt, activeArt, onFiles }: { onFiles?: (fs: File[]) => void; project?: any; openProject: () => void; org: Org; items: Item[]; busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; openArt: (a: Art) => void; activeArt: string }) {
+function Chat({ project, openProject, org, items, busy, send, stop, model, setModel, openArt, activeArt, onFiles, resumes, assess, openAssess }: { resumes?: boolean; assess?: AssessRef; openAssess?: () => void; onFiles?: (fs: File[]) => void; project?: any; openProject: () => void; org: Org; items: Item[]; busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; openArt: (a: Art) => void; activeArt: string }) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [items]);
   const empty = !items.length;
@@ -265,13 +299,14 @@ function Chat({ project, openProject, org, items, busy, send, stop, model, setMo
         <div className="ws-hero">
           <h1 className="ws-hello">{hello}，{org.name}</h1>
           <div className="ws-muted" style={{ marginBottom: 22, fontSize: 15 }}>{org.kind === 'research' ? '招博士后、研究员、教授：说一句，AI 帮你干。' : '招人、带人、看团队：说一句，AI 帮你干。'}</div>
-          <Composer research={org.kind === 'research'} busy={busy} send={send} stop={stop} model={model} setModel={setModel} autoFocus />
+          <Composer onFiles={onFiles} resumes={resumes} research={org.kind === 'research'} busy={busy} send={send} stop={stop} model={model} setModel={setModel} autoFocus />
           <div className="ws-sec" style={{ margin: '26px 2px 10px' }}>可以从这里开始</div>
           <div className="ws-suggest">{(org.kind === 'research' ? SUGGEST_R : SUGGEST).map(s => <button key={s.t} className="ws-card" onClick={() => send(s.p)}><div style={{ fontWeight: 650, marginBottom: 4 }}>{s.t}</div><div className="ws-muted" style={{ fontSize: 13, lineHeight: 1.55 }}>{s.d}</div></button>)}</div>
         </div>
       ) : (
         <>
           {project && <div className="ws-inproj"><button className="ws-ghost sm" onClick={openProject}>招聘项目 · {project.title} →</button></div>}
+          {assess && !project && <div className="ws-inproj"><button className="ws-ghost sm" onClick={openAssess}>盘点项目 · {assess.title} →</button></div>}
           <div className="ws-thread">
             {(() => {
               // 连续的工具调用合成一组（像「做了 4 件事」），产物卡、候选问题卡放在组下面；同一个产物只出一张卡
@@ -285,9 +320,12 @@ function Chat({ project, openProject, org, items, busy, send, stop, model, setMo
                   while (i < items.length && items[i].k === 'tool') { group.push(items[i] as any); i++; }
                   i--;
                   const chips: any[] = [];
-                  for (const g of group) { if (!g.ui || g.ui.kind === 'problems') continue; const k = artKey(g.ui); if (seen.has(k)) continue; seen.add(k); chips.push(g.ui); }
+                  for (const g of group) { if (!g.ui || INLINE_UI.has(g.ui.kind)) continue; const k = artKey(g.ui); if (seen.has(k)) continue; seen.add(k); chips.push(g.ui); }
                   out.push(<ToolGroup key={`g${i}`} tools={group} />);
                   for (const g of group) if (g.ui?.kind === 'problems') out.push(<Problems key={`p${g.id}`} ui={g.ui} send={send} busy={busy} />);
+                  for (const g of group) if (g.ui?.kind === 'families') out.push(<FamiliesCard key={`f${g.id}`} ui={g.ui} />);
+                  for (const g of group) if (g.ui?.kind === 'schedule') out.push(<ScheduleCard key={`s${g.id}`} ui={g.ui} />);
+                  for (const g of group) if (g.ui?.kind === 'ready') out.push(<ReadyCard key={`r${g.id}`} ui={g.ui} send={send} busy={busy} />);
                   for (const ui of chips) out.push(<ArtChip key={`c${artKey(ui)}`} ui={ui} openArt={openArt} active={activeArt === artKey(ui)} />);
                   continue;
                 }
@@ -298,7 +336,7 @@ function Chat({ project, openProject, org, items, busy, send, stop, model, setMo
             {busy && items[items.length - 1]?.k !== 'text' && !(items[items.length - 1]?.k === 'tool' && (items[items.length - 1] as any).running) && <div className="ws-typing"><span className="ws-avatar">百</span><i /><i /><i /></div>}
             <div ref={endRef} style={{ height: 8 }} />
           </div>
-          <div className="ws-dock"><Composer onFiles={onFiles} research={org.kind === 'research'} busy={busy} send={send} stop={stop} model={model} setModel={setModel} placeholder={pendingAsk ? '选上面一个，或者直接说你的想法…' : '接着说…'} /></div>
+          <div className="ws-dock"><Composer onFiles={onFiles} resumes={resumes} research={org.kind === 'research'} busy={busy} send={send} stop={stop} model={model} setModel={setModel} placeholder={pendingAsk ? '选上面一个，或者直接说你的想法…' : '接着说…'} /></div>
         </>
       )}
     </div>
@@ -307,6 +345,7 @@ function Chat({ project, openProject, org, items, busy, send, stop, model, setMo
 
 /** 工具图标：读 / 查 / 写 / 跑 / 核 / 人 */
 const TOOL_ICON: Record<string, string> = {
+  upload_roster: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4', list_assessments: 'M3 7h7l2 2h9v10H3z', create_assessment: 'M3 7h7l2 2h9v10H3zM12 12v5M9.5 14.5h5', read_roster: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 8h4M17 12h4', find_ready_assessments: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', propose_assessments: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4z', use_assessment: 'M5 12l5 5L20 7', propose_families: 'M4 6h6v5H4zM14 6h6v5h-6zM9 14h6v5H9z', set_families: 'M4 6h6v5H4zM14 6h6v5h-6zM9 14h6v5H9z', create_family_tasks: 'M4 20h4L18 10l-4-4L4 16zM13 7l4 4', revise_family_task: 'M4 20h4L18 10l-4-4L4 16zM13 7l4 4', propose_schedule: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', set_schedule: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', open_assessment: 'M7 5l12 7-12 7z', assessment_progress: 'M4 5h16v14H4zM9 5v14M15 5v14', manage_answer: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', assessment_insights: 'M5 19V9M12 19V5M19 19v-7', write_assessment_report: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', find_staff: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5M17 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM22 22l-2.5-2.5', read_staff: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 11l2 2 4-4', compare_staff: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5M22 20c0-3-3-5-6-5',
   add_candidate: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4',
   org_profile: 'M4 20V6l8-3 8 3v14M9 20v-5h6v5', setup_checklist: 'M9 11l2 2 4-4M5 4h14v16H5z', enrich_company: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   list_roles: 'M4 7h16v12H4zM9 7V5h6v2', list_work_tasks: 'M5 4h14v16H5zM8 9h8M8 13h8', list_spaces: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z', list_projects: 'M3 7h7l2 2h9v10H3z',
@@ -359,8 +398,8 @@ function Problems({ ui, send, busy }: { ui: any; send: (t: string) => void; busy
     </button>))}</div>;
 }
 function ArtChip({ ui, openArt, active }: { ui: any; openArt: (a: Art) => void; active: boolean }) {
-  const kind = ui.kind === 'work' ? '真活 · 任务书、材料包、评分标准、AI 基线' : ui.kind === 'results' ? '作答与报告' : ui.kind === 'company' ? '档案' : ui.kind === 'project' ? '招聘项目' : ui.kind === 'candidate' ? '候选人' : '职业空间';
-  const d = ui.kind === 'space_build' || ui.kind === 'space' ? TOOL_ICON.create_space : ui.kind === 'candidate' ? TOOL_ICON.screen_candidates : ui.kind === 'project' ? TOOL_ICON.list_projects : ui.kind === 'company' ? TOOL_ICON.org_profile : TOOL_ICON.list_work_tasks;
+  const kind = ui.kind === 'work' ? '真活 · 任务书、材料包、评分标准、AI 基线' : ui.kind === 'results' ? '作答与报告' : ui.kind === 'company' ? '档案' : ui.kind === 'project' ? '招聘项目' : ui.kind === 'candidate' ? '候选人' : ui.kind === 'assess' ? '盘点项目 · 进度、员工、任务、报告' : ui.kind === 'staff' ? '员工报告 · 七个维度、证据、过程' : '职业空间';
+  const d = ui.kind === 'assess' ? TOOL_ICON.assessment_progress : ui.kind === 'staff' ? TOOL_ICON.read_staff : ui.kind === 'space_build' || ui.kind === 'space' ? TOOL_ICON.create_space : ui.kind === 'candidate' ? TOOL_ICON.screen_candidates : ui.kind === 'project' ? TOOL_ICON.list_projects : ui.kind === 'company' ? TOOL_ICON.org_profile : TOOL_ICON.list_work_tasks;
   return (
     <button className={`ws-artchip${active ? ' on' : ''}`} onClick={() => openArt(ui)}>
       <span className="ws-artchip-ico"><Ico d={d} size={16} /></span>
@@ -386,7 +425,8 @@ function Row({ x, send, busy, streaming, last, regen }: { x: Item; send: (t: str
     </div>
   );
   if (x.k === 'error') return <div className="ws-err">{x.text}</div>;
-  if (x.k === 'ask') return (
+  if (x.k === 'ask') return (<>
+    {x.note && <div className="ws-ai"><span className="ws-avatar">百</span><div className="ws-ai-body"><Md text={x.note} /></div></div>}
     <div className="ws-ask">
       <div style={{ fontWeight: 600, marginBottom: 10 }}>{x.question}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -394,21 +434,21 @@ function Row({ x, send, busy, streaming, last, regen }: { x: Item; send: (t: str
       </div>
       {x.answered && !x.options.includes(x.answered) && <div className="ws-muted" style={{ marginTop: 8, fontSize: 13 }}>你回答了：{x.answered}</div>}
     </div>
-  );
+  </>);
   return null;
 }
 
-function Composer({ busy, send, stop, model, setModel, placeholder, autoFocus, research, onFiles }: { busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; placeholder?: string; autoFocus?: boolean; research?: boolean; onFiles?: (files: File[]) => void }) {
+function Composer({ busy, send, stop, model, setModel, placeholder, autoFocus, research, onFiles, resumes }: { resumes?: boolean; busy: boolean; send: (t: string) => void; stop: () => void; model: string; setModel: (m: string) => void; placeholder?: string; autoFocus?: boolean; research?: boolean; onFiles?: (files: File[]) => void }) {
   const [v, setV] = useState(''); const ta = useRef<HTMLTextAreaElement>(null); const fileRef = useRef<HTMLInputElement>(null); const [drag, setDrag] = useState(false);
   useEffect(() => { const el = ta.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(220, el.scrollHeight) + 'px'; }, [v]);
   const go = () => { if (!v.trim() || busy) return; send(v); setV(''); };
-  const take = (fl: FileList | null) => { const fs = Array.from(fl || []).filter(f => /\.(pdf|txt|md)$/i.test(f.name)); if (fs.length && onFiles) onFiles(fs); };
+  const take = (fl: FileList | null) => { const fs = Array.from(fl || []).filter(f => (research ? /\.(pdf|txt|md)$/i : /\.(pdf|txt|md|xlsx|xls|csv)$/i).test(f.name)); if (fs.length && onFiles) onFiles(fs); };
   return (
     <div className={`ws-composer${drag ? ' drag' : ''}`} onDragOver={e => { if (onFiles) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)} onDrop={e => { if (!onFiles) return; e.preventDefault(); setDrag(false); take(e.dataTransfer.files); }}>
-      {drag && <div className="ws-drop">松手，简历会加进这个项目的候选人</div>}
+      {drag && <div className="ws-drop">{research ? '松手，简历会加进这个项目的候选人' : resumes ? '松手：简历加进这个项目的候选人；员工名单（Excel / CSV）导入盘点' : '松手：员工名单（Excel / CSV）导入盘点项目'}</div>}
       <textarea ref={ta} value={v} autoFocus={autoFocus} rows={1} placeholder={placeholder || (research ? '比如：给界面表征方向的博士后出一道研究真活' : '比如：给供应链计划岗出一道真活')} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
       <div className="ws-composer-bar">
-        {onFiles && <><button className="ws-clip" title="上传简历（PDF，可多选；也可以直接拖进来）" onClick={() => fileRef.current?.click()} disabled={busy}><Ico d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" size={16} /></button><input ref={fileRef} type="file" accept=".pdf,.txt,.md" multiple hidden onChange={e => { take(e.target.files); e.target.value = ''; }} /></>}
+        {onFiles && <><button className="ws-clip" title={research ? '上传简历（PDF，可多选；也可以直接拖进来）' : resumes ? '上传简历（PDF）或员工名单（Excel / CSV）；也可以直接拖进来' : '上传员工名单（Excel / CSV）做 AI 能力盘点；也可以直接拖进来'} onClick={() => fileRef.current?.click()} disabled={busy}><Ico d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7" size={16} /></button><input ref={fileRef} type="file" accept={research ? '.pdf,.txt,.md' : resumes ? '.pdf,.txt,.md,.xlsx,.xls,.csv' : '.xlsx,.xls,.csv'} multiple hidden onChange={e => { take(e.target.files); e.target.value = ''; }} /></>}
         <select className="ws-model" value={model} onChange={e => setModel(e.target.value)} title="总控用哪个模型">{CHAT_MODELS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
         <span className="ws-muted ws-scope" style={{ fontSize: 12, marginLeft: 8 }}>{research ? '只围绕本机构' : '只围绕本企业'}</span>
         {busy ? <button className="ws-send stop" onClick={stop} aria-label="停止">■</button> : <button className="ws-send" onClick={go} disabled={!v.trim()} aria-label="发送">↑</button>}

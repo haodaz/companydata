@@ -13,6 +13,7 @@ import type { WsOrg } from '@/lib/ws/org';
 import { listProjects, createProject, projectBoard, writeJd, fitCandidate, verifyCandidate, checkVerify, setStage, ownCandidate, STAGES } from '@/lib/ws/projects';
 import { privateContext, saveContext, enrichCompany, addRole, checklist, knowhow, PUBLIC_FIELDS, PRIVATE_FIELDS, ROLE_NOTES } from '@/lib/ws/setup';
 import { RESEARCH_TASK_KINDS } from '@/lib/work/generator';
+import { ASSESS_TOOLS, ASSESS_TOOL_NAMES, runAssessTool, type AssessUi } from '@/lib/ws/assess';
 
 export type ToolUi =
   | { kind: 'work'; id: string; token: string; owner_key: string; title: string; role: string }
@@ -22,9 +23,10 @@ export type ToolUi =
   | { kind: 'company'; title: string }
   | { kind: 'project'; id: string; title: string; tab?: string }
   | { kind: 'candidate'; id: string; project_id: string; title: string }
-  | { kind: 'problems'; role: string; items: { title: string; statement: string; why_now: string; evidence: string[] }[] };
+  | { kind: 'problems'; role: string; items: { title: string; statement: string; why_now: string; evidence: string[] }[] }
+  | AssessUi;   // 员工 AI 能力盘点（12-29）：盘点项目 / 员工报告 / 岗位族试分
 export interface ToolOut { result: any; ui?: ToolUi; label: string }
-export interface ToolCtx { org: WsOrg; email: string; projectId?: string | null }
+export interface ToolCtx { org: WsOrg; email: string; projectId?: string | null; /** 对话挂在哪个盘点项目上（12-29） */ assessId?: string | null; assessTitle?: string; /** 本站地址：给员工链接、重跑评估用 */ origin?: string }
 
 const s = (v: any, n = 400) => (v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v)).slice(0, n);
 const companyKey = (org: WsOrg) => (org.company_id ? String(org.company_id) : org.company_name || org.name);
@@ -42,7 +44,7 @@ export const TOOLS: Anthropic.Tool[] = [
   { name: 'org_profile', description: '读取本企业在平方数据库里的画像：简介、业务、近期动态、产品、在招岗位数。开始任何生成前先读一次，知道企业在干什么。', input_schema: { type: 'object', properties: {} } },
   { name: 'list_roles', description: '列出本企业在招 / 已有的岗位（来自平方岗位库），可按关键词筛。用来帮用户确认是哪个岗位。', input_schema: { type: 'object', properties: { query: { type: 'string', description: '岗位关键词，可空' } } } },
   { name: 'propose_problems', description: '给本企业的某个岗位，从企业动态、岗位职责、职业典型任务、行业规范里找出 3 个「此刻真实的业务问题」候选，作为出真活的起点。拿到候选后必须用 ask_user 让用户选一个（或让他自己说），不要替他选。', input_schema: { type: 'object', properties: { role: { type: 'string' }, hint: { type: 'string', description: '用户已经说过的关注点，可空' } }, required: ['role'] } },
-  { name: 'ask_user', description: '需要用户拍板时用：一句话的问题 + 2–4 个短选项（不带编号；用户也可以自己打字回答）。问题里不要复述界面上已经显示的候选内容。关键节点必须问：选哪个业务问题、发不发给候选人、要不要建空间。问完这一轮就结束，等用户回答。', input_schema: { type: 'object', properties: { question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: '2–4 个简短选项' } }, required: ['question', 'options'] } },
+  { name: 'ask_user', description: '需要用户拍板时用：一句话的问题 + 2–4 个短选项（不带编号；用户也可以自己打字回答）。问题里不要复述界面上已经显示的候选内容。关键节点必须问：选哪个业务问题、发不发给候选人、要不要建空间。问完这一轮就结束，等用户回答。', input_schema: { type: 'object', properties: { note: { type: 'string', description: '必填。问之前要交代的话（用户问了问题就先在这里把答案说完整，可以分行、用列表）：你刚看到了什么、做了什么（例如「名单 58 人、6 个部门；有 2 行手机号有问题，没导入」「五个岗位族都配上了你们自己出好的任务」）。这一步你没有另外写文字说明时必须填；卡片上已经显示的内容不重复。' }, question: { type: 'string' }, options: { type: 'array', items: { type: 'string' }, description: '2–4 个简短选项' } }, required: ['note', 'question', 'options'] } },
   { name: 'create_work_task', description: '按用户确认的业务问题，给本企业的岗位生成一道真活（任务书、材料包、带依赖的评分标准），约 1–2 分钟。只能在用户确认业务问题之后调用。', input_schema: { type: 'object', properties: { role: { type: 'string' }, problem: { type: 'string', description: '用户确认的业务问题（原话或候选里的 statement）' }, env: { type: 'string', enum: ['auto', 'doc', 'code', 'sheet', 'design', 'open'], description: '操作台：auto 按岗位自动；open = 候选人用自己的软件做并录屏' } }, required: ['role', 'problem'] } },
   { name: 'run_baseline', description: '让最强模型先把这道真活做一遍当 AI 基线（约 1 分钟），候选人的报告会和它比。', input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] } },
   { name: 'list_work_tasks', description: '列出本企业出过的真活：标题、岗位、参与 / 交卷人数、AI 基线分、参与链接。', input_schema: { type: 'object', properties: {} } },
@@ -59,7 +61,7 @@ export const TOOLS: Anthropic.Tool[] = [
 const company = (org: WsOrg): ToolUi => ({ kind: 'company', title: `${org.name} · ${org.kind === 'research' ? '机构档案' : '企业档案'}` });
 /** 按机构类型给工具：科研院所换成研究的说法（研究问题、研究真活、招聘启事、学术验真） */
 export function toolsFor(kind?: string | null): Anthropic.Tool[] {
-  if (kind !== 'research') return TOOLS;
+  if (kind !== 'research') return [...TOOLS, ...ASSESS_TOOLS];   // 企业版多一组：员工 AI 能力盘点（12-29）
   const K = knowhow('research');
   const over: Record<string, string> = {
     propose_problems: `给本机构的某个研究岗，从研究方向、在研项目、平台设备和岗位要求里找出 3 个「此刻真实的研究问题」候选，并给每个配一种研究真活类型（${RESEARCH_TASK_KINDS.map(k => k.split('（')[0]).join(' / ')}）。拿到候选后必须用 ask_user 让用户选。`,
@@ -81,6 +83,7 @@ export async function runTool(name: string, input: any, ctx: ToolCtx): Promise<T
 
 async function runToolInner(name: string, input: any, ctx: ToolCtx): Promise<ToolOut> {
   const { org } = ctx;
+  if (ASSESS_TOOL_NAMES.has(name)) return runAssessTool(name, input, ctx);
   switch (name) {
     case 'org_profile': {
       const C = 'id, name, brief_name, industry, sub_industry, city, one_sentence, introduction, business_profile, product_area, growth_signals, industry_position';

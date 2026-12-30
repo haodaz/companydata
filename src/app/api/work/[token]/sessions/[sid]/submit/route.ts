@@ -1,6 +1,7 @@
 import { refreshSignals } from '@/lib/work/question-bank';
 import { insertPeerLater } from '@/lib/work/fluency/peer-server';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { relayAudit } from '@/lib/work/audit-queue';
 import { disclosureEvent } from '@/lib/work/reflect';
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { buildReport, ensureAiPolicy } from '@/lib/work/grader';
@@ -97,6 +98,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     const segments = planSegments(events);
     const partial = { auditing: true, stage: 0, total: segments.length, segments, audit: [], mode: open ? 'open' : plugin ? 'plugin' : 'bench', ...(recording ? { recording } : {}), started_at: new Date().toISOString() };
     await db.from('work_sessions').update({ report: partial, score: null }).eq('id', sid);
+    // 12-29：评估在服务器上接力跑完，候选人交完关页面也照样出报告（页面还开着的话也会一起推，靠认领不重复）
+    const origin = new URL(req.url).origin; after(() => relayAudit(origin, token, sid));
     return NextResponse.json({ ok: true, staged: true, total: segments.length });
   }
   try {

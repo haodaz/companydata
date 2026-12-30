@@ -5,10 +5,10 @@
 import React from 'react';
 import Link from 'next/link';
 
-type Edition = 'company' | 'research';
+type Edition = 'company' | 'research' | 'assess';   // assess = 企业版里的员工 AI 能力盘点（12-29），单独一页介绍
 type Sec = { k: string; h: string; p: string; bullets?: string[]; img?: string; alt?: string };
 
-const C: Record<Edition, { name: string; other: { name: string; href: string }; kicker: string; h1: string[]; lead: string; hero: string; heroAlt: string; strip: [string, string][]; flowTitle: string; flow: [string, string][]; secs: Sec[]; rules: [string, string][]; cta: string }> = {
+const C: Record<Edition, { name: string; other: { name: string; href: string }; kicker: string; h1: string[]; lead: string; hero: string; heroAlt: string; strip: [string, string][]; flowTitle: string; flowLead?: string; flow: [string, string][]; secs: Sec[]; rules: [string, string][]; cta: string }> = {
   company: {
     name: '企业版', other: { name: '科研版', href: '/research/welcome' },
     kicker: '百业 AI 企业版 · 给招人的人', h1: ['一次招人，', '就是一个项目'],
@@ -24,6 +24,24 @@ const C: Record<Edition, { name: string; other: { name: string; href: string }; 
     ],
     rules: [['只围绕本企业', '工作台只生成和你们自己企业有关的内容'], ['关键处停下来问你', '选哪个问题、发不发给候选人、推不推进，你拍板'], ['不编造', '企业事实只来自数据和你说的；查不到就说查不到'], ['人在环里', 'AI 干活，人做判断；每一步都看得见']],
     cta: '登录，开始第一个招聘项目',
+  },
+  assess: {
+    name: '企业版 · AI 能力盘点', other: { name: '企业版', href: '/workspace/welcome' },
+    kicker: '百业 AI 企业版 · 员工 AI 能力盘点', h1: ['全公司谁会用 AI 干活，', '一次盘清'],
+    lead: '让员工各做一道和岗位相关的真活，可以用 AI，像平时上班一样。平台记下他怎么问、怎么核对、怎么取舍，出个人报告，再汇总成部门和全公司的盘点报告。从选测评到出报告，在工作台里说一句就能办。',
+    hero: '/ws-welcome/a-home.png', heroAlt: '企业工作台里的盘点项目：进度、要处理的人、各部门完成率',
+    strip: [['一条链接', '全公司同一条，输手机号就认出是谁；不开账号、不注册'], ['一把尺子', '同一套评价维度和定基线的办法，任务可以按企业来配'], ['一份报告', '部门 × 七个维度，能拿去向管理层汇报'], ['AI 带着做', '选测评、分批、催办、分析，说一句就办；你只拍板']],
+    flowTitle: '一次盘点，从选测评一直管到出报告',
+    flowLead: '一次盘点是左边栏里的一个项目。你在项目里说一句，AI 接着推进；它做到哪一步，对话里都看得见，名单、进度和报告在右边打开。',
+    flow: [['传名单', '把员工名单拖进对话，AI 读出人数、部门和有问题的行'], ['选一份测评', 'AI 从写好的测评里推荐几份，你点一个；默认全员同一份'], ['定分批', '按部门分几批、每批开几天，AI 排好你确认'], ['发链接', '一条链接和一段通知，发到企业微信群或邮件'], ['员工作答', '用电脑打开，输手机号开始；断网、换电脑能接着做'], ['看进度', '谁没做、谁卡住，问一句就有；加时、重做当场处理'], ['看报告', '全局分析、个人解读，和一份可以存 PDF 的盘点报告']],
+    secs: [
+      { k: '同一把尺子', h: '评法是同一套，任务按企业来配', p: '过去做测评有两条路：一套题考所有人，考不出各个岗位的真本事；每个岗位单独研发一套，又贵又慢，分数之间还比不了。百业把「怎么评」和「考什么」分开。怎么评是固定的：同一套 AI 驾驭能力的评价维度，每份任务都先让 AI 自己做一遍当基准线，再看人比它多做了什么。考什么可以换：按产业、行业、职业，也可以按你们企业自己的业务来配。', bullets: ['全员同一份：部门之间直接能比（默认）', '按人群分版本：比如研发一份、职能一份', '贴着你们自己的业务定制一份', '要多灵活，企业自己定'], img: '/ws-welcome/a-ruler.png', alt: '评法是同一套，任务按企业来配：五种任务穿过同一把七个维度的尺子' },
+      { k: '员工入口', h: '不开账号，也不用注册', p: '全公司一条链接。员工用电脑打开，输手机号和姓名，系统认出是谁、哪个部门、该做哪道任务。名单只用来认人和算完成率：名单外的人照样能做，事后在工作台里认领。', bullets: ['开始前自检：浏览器、网络、能不能保存', '先告知谁发起、结果给谁、保存多久，勾选同意才开始', '断网或换电脑，输同一个手机号接着做；交完就能关页面'], img: '/ws-welcome/a-entry.png', alt: '员工入口：输手机号认出本人和任务，自检通过后开始' },
+      { k: '全局', h: '哪个部门强，哪个要补课', p: '问一句「整体怎么样」。AI 先给结论，再分部门讲差别，每个判断带分数，引员工对 AI 说的原话；样本少的部门照实说。右边是部门 × 七个维度的热力图，要成文就让它写盘点报告。', img: '/ws-welcome/a-insight.png', alt: '在对话里问整体情况，右边打开部门 × 七个维度的热力图' },
+      { k: '个人', h: '看懂一个人，知道怎么带', p: '问一句「他怎么样，我该怎么带」。AI 说他强在哪、弱在哪，每一点引他自己的原话，再给带教建议：练什么，下次开口第一句可以怎么说。右边打开他的完整报告，每个分数都能展开看证据。', img: '/ws-welcome/a-staff.png', alt: '在对话里问一个人的情况，右边打开他的个人报告' },
+    ],
+    rules: [['只说观察到的', '报告写做法和证据，适合安排培训和分工，不下人事结论'], ['关键处你拍板', '用哪份测评、怎么分批、开不开放，AI 先问你'], ['交完就能走', '评估在服务器上排队，员工关了页面报告照样出'], ['先试点', '先拿一个部门跑一遍，再开大批']],
+    cta: '登录，开始第一次盘点',
   },
   research: {
     name: '科研版', other: { name: '企业版', href: '/workspace/welcome' },
@@ -67,7 +85,7 @@ export function Welcome({ edition }: { edition: Edition }) {
       <section id="flow" className="wl-in wl-sec">
         <div className="wl-kicker">怎么用</div>
         <h2 className="wl-h2">{c.flowTitle}</h2>
-        <p className="wl-p">每一次招人都是左边栏里的一个项目。你在项目里说一句，AI 接着推进；它调用了什么、做到哪一步，对话里都看得见，产物在右边打开。</p>
+        <p className="wl-p">{c.flowLead || '每一次招人都是左边栏里的一个项目。你在项目里说一句，AI 接着推进；它调用了什么、做到哪一步，对话里都看得见，产物在右边打开。'}</p>
         <ol className="wl-flow">{c.flow.map(([t, d], i) => <li key={t}><span className="wl-n">{String(i + 1).padStart(2, '0')}</span><b>{t}</b><span>{d}</span></li>)}</ol>
       </section>
 

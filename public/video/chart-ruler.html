@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>评法是同一套，任务按企业来配 · 图卡</title>
+<!--
+  《员工 AI 能力盘点》短片的概念图（12-29）：把「怎么评」和「考什么」分开。1600×900，浅底，一紫一强调色，动效在图本身（照 vsbp 的口径，不用彩框）。
+  约 12 秒长完；?t=秒 定格看某一刻（自查用）。
+-->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#fbfbfe;color:#171a2b;font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif}
+  body{background:radial-gradient(900px 520px at 92% -8%,rgba(150,160,255,.16),transparent 62%),radial-gradient(760px 520px at 4% 108%,rgba(120,210,200,.12),transparent 60%),#fbfbfe}
+  .head{position:absolute;left:84px;top:54px}
+  .eb{font-size:22px;font-weight:700;color:#5b4fe9;letter-spacing:.08em;animation:up .6s .1s both}
+  h1{font-size:54px;line-height:1.2;margin:10px 0 0;font-weight:800;animation:up .7s .25s both}
+  svg{position:absolute;left:0;top:0;width:1600px;height:900px}
+  text{font-family:inherit}
+  .lab{font-size:21px;font-weight:700;fill:#171a2b}
+  .sub{font-size:19px;fill:#6b7190}
+  .tag{font-size:19px;font-weight:700;fill:#5b4fe9}
+  .past{fill:#9aa0b8;font-size:24px;font-weight:700}
+  .pastn{fill:#9aa0b8;font-size:18px}
+  .tile rect{fill:#fff;stroke:#cfd3e6;stroke-width:1.6}
+  .tile.def rect{stroke:#5b4fe9;stroke-width:2.4}
+  .tile text.t{font-size:20px;font-weight:700;fill:#171a2b}
+  .tile text.s{font-size:16px;fill:#6b7190}
+  .rail{stroke:#d9dcec;stroke-width:1.4;stroke-dasharray:3 5}
+  .ruler{stroke:#5b4fe9;stroke-width:5;stroke-linecap:round}
+  .tick{stroke:#5b4fe9;stroke-width:2.4;stroke-linecap:round}
+  .dim{font-size:19px;font-weight:600;fill:#3b3f5c}
+  .base{stroke:#12a594;stroke-width:2.2;stroke-dasharray:7 6}
+  .baset{font-size:18.5px;font-weight:700;fill:#0d8576}
+  .bar{fill:#5b4fe9}
+  .dot{fill:#5b4fe9}
+  .foot{font-size:26px;font-weight:800;fill:#171a2b}
+  .foot tspan{fill:#5b4fe9}
+  @keyframes up{from{opacity:0;transform:translateY(14px)}}
+  @keyframes fade{from{opacity:0}}
+  @keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+  @keyframes grow{from{transform:scaleY(0)}}
+  @keyframes drop{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(var(--dy));opacity:0}}
+  @keyframes strike{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+  .f{animation:fade .5s both;animation-delay:var(--d)}
+  .u{animation:up .55s both;animation-delay:var(--d)}
+  .dr{stroke-dasharray:var(--len);animation:draw var(--dur,1.2s) both ease-out;animation-delay:var(--d)}
+  .g{transform-box:fill-box;transform-origin:50% 100%;animation:grow .6s both cubic-bezier(.2,.8,.2,1);animation-delay:var(--d)}
+  .dp{animation:drop 1.1s both ease-in;animation-delay:var(--d)}
+</style></head>
+<body>
+<div class="head"><div class="eb">AI 胜任力测评 · 百业的做法</div><h1>评法是同一套，任务按企业来配</h1></div>
+<svg viewBox="0 0 1600 900" id="s"></svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const s = document.getElementById('s');
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) k === 'style' ? e.setAttribute('style', v) : e.setAttribute(k, v); if (text != null) e.textContent = text; s.appendChild(e); return e; };
+const d = t => `--d:${t}s`;
+
+// ── 左：过去的两条路 ──
+el('text', { x: 84, y: 258, class: 'tag f', style: d(.7) }, '过去');
+[['一套题考所有人', '考不出各个岗位的真本事', 300], ['每个岗位研发一套', '贵、慢，分数互相比不了', 400]].forEach(([t, n, y], i) => {
+  el('text', { x: 84, y, class: 'past u', style: d(.9 + i * .45) }, t);
+  el('text', { x: 84, y: y + 30, class: 'pastn u', style: d(1.0 + i * .45) }, n);
+  el('line', { x1: 80, y1: y - 8, x2: 84 + t.length * 24 + 6, y2: y - 8, stroke: '#9aa0b8', 'stroke-width': 2.4, class: 'dr', style: `--len:${t.length * 24 + 12};--dur:.5s;${d(1.9 + i * .3)}` });
+});
+el('line', { x1: 372, y1: 232, x2: 372, y2: 820, stroke: '#e3e5f0', 'stroke-width': 1.4, class: 'f', style: d(2.3) });
+
+// ── 右：三层 ──
+const X0 = 440, X1 = 1530, cols = 5, cw = (X1 - X0) / cols;
+const TILES = [
+  { t: '全员同一份', s: '默认 · 部门之间直接能比', def: true, bars: [3.4, 2.9, 3.6, 3.1, 3.5, 2.8, 3.2] },
+  { t: '研发版', s: '互联网 · 后端工程师', bars: [3.9, 4.2, 3.8, 3.7, 4.1, 2.9, 3.6] },
+  { t: '职能版', s: '财务 · 经营分析', bars: [3.3, 3.2, 4.0, 3.1, 3.6, 3.2, 3.0] },
+  { t: '门店版', s: '零售 · 门店运营', bars: [2.7, 2.6, 2.5, 2.8, 3.0, 2.7, 2.3] },
+  { t: '按你们的业务定制', s: '用企业自己的真实工作', bars: [3.6, 3.1, 2.4, 3.8, 3.7, 3.9, 2.8] },
+];
+const DIMS = ['问题定义', '问题拆解', '分析与验证', '解决方案', '交付成果', '阐释交付', '迭代与判断'];
+const yTile = 262, hTile = 84, yRule = 470, yBarBase = 790, barH = 150;
+
+// 层名
+el('text', { x: X0, y: 244, class: 'tag f', style: d(2.5) }, '考什么 · 可以换');
+el('text', { x: X0 + 190, y: 244, class: 'sub f', style: d(2.7) }, '产业、行业、职业、企业情况不同，任务就不同');
+el('text', { x: X0, y: yRule - 44, class: 'tag f', style: d(2.9) }, '怎么评 · 固定');
+el('text', { x: X0, y: 628, class: 'tag f', style: d(6.6) }, '评出来 · 同一组维度');
+
+// 尺子：七个维度
+el('line', { x1: X0, y1: yRule, x2: X1, y2: yRule, class: 'ruler dr', style: `--len:${X1 - X0};--dur:1.3s;${d(3.1)}` });
+DIMS.forEach((n, i) => {
+  const x = X0 + 60 + i * ((X1 - X0 - 120) / 6);
+  el('line', { x1: x, y1: yRule - 14, x2: x, y2: yRule + 14, class: 'tick f', style: d(3.5 + i * .14) });
+  el('text', { x, y: yRule + 42, 'text-anchor': 'middle', class: 'dim u', style: d(3.6 + i * .14) }, n);
+});
+el('text', { x: X1, y: yRule - 44, 'text-anchor': 'end', class: 'sub f', style: d(4.5) }, '七个维度 · 每个分数都能展开看到原话');
+// 基线
+el('line', { x1: X0, y1: yRule + 76, x2: X1, y2: yRule + 76, class: 'base f', style: d(4.9) });
+el('text', { x: X0, y: yRule + 104, class: 'baset u', style: d(5.0) }, 'AI 基线：每份任务先让 AI 自己做一遍，再看人比它多做了什么');
+
+// 任务卡 → 光点穿过尺子 → 同一组维度的柱
+TILES.forEach((T, i) => {
+  const cx = X0 + cw * i + cw / 2, tw = cw - 22, t0 = 5.3 + i * .32;
+  const g = el('g', { class: `tile u${T.def ? ' def' : ''}`, style: d(t0) });
+  const r = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x: cx - tw / 2, y: yTile, width: tw, height: hTile, rx: 14 })) r.setAttribute(k, v); g.appendChild(r);
+  const a = document.createElementNS(NS, 'text'); a.setAttribute('x', cx); a.setAttribute('y', yTile + 36); a.setAttribute('text-anchor', 'middle'); a.setAttribute('class', 't'); a.textContent = T.t; g.appendChild(a);
+  const b = document.createElementNS(NS, 'text'); b.setAttribute('x', cx); b.setAttribute('y', yTile + 62); b.setAttribute('text-anchor', 'middle'); b.setAttribute('class', 's'); b.textContent = T.s; g.appendChild(b);
+  el('line', { x1: cx, y1: yTile + hTile + 6, x2: cx, y2: yBarBase - barH - 20, class: 'rail f', style: d(t0 + .3) });
+  const td = 7.2 + i * .42;
+  el('circle', { cx, cy: yTile + hTile + 8, r: 7, class: 'dot dp', style: `--dy:${yBarBase - barH - 30 - (yTile + hTile + 8)}px;${d(td)}` });
+  // 七根柱：同一条横轴、同一个满分
+  const bw = 15, gap = 9, w = 7 * bw + 6 * gap, x0 = cx - w / 2;
+  el('line', { x1: x0 - 8, y1: yBarBase, x2: x0 + w + 8, y2: yBarBase, stroke: '#cfd3e6', 'stroke-width': 1.4, class: 'f', style: d(td + .7) });
+  T.bars.forEach((v, k) => { const h = (v / 5) * barH; el('rect', { x: x0 + k * (bw + gap), y: yBarBase - h, width: bw, height: h, rx: 4, class: 'bar g', style: `${d(td + 1.0 + k * .06)};opacity:${v < 2.8 ? .38 : v < 3.5 ? .68 : 1}` }); });
+  el('line', { x1: x0 - 8, y1: yBarBase - barH * .56, x2: x0 + w + 8, y2: yBarBase - barH * .56, class: 'base f', style: d(td + 1.5) });
+});
+el('text', { x: X1, y: 628, 'text-anchor': 'end', class: 'baset f', style: d(9.6) }, '虚线 = 这份任务的 AI 基线');
+el('text', { x: X0, y: 852, class: 'foot u', style: d(10.6) }).innerHTML = '可以全员一份，可以分版本，也可以定制。<tspan>要多灵活，企业自己定。</tspan>';
+
+// ?safe=1：成片里底部要压字幕，整张图缩到 88% 靠上（标题和图一起缩，四边比例不变）
+if (new URLSearchParams(location.search).get('safe')) { for (const e of [document.querySelector('.head'), document.getElementById('s')]) { e.style.transformOrigin = '0 0'; e.style.transform = 'translateX(6%) scale(.88)'; } }
+// ?t= 定格
+const t = new URLSearchParams(location.search).get('t');
+if (t != null) requestAnimationFrame(() => document.getAnimations().forEach(a => { a.pause(); a.currentTime = Number(t) * 1000; }));
+</script>
+</body></html>
